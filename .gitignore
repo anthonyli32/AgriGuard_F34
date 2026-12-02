@@ -1,0 +1,17 @@
+# Python environments and generated files
+**/.venv/
+**/venv/
+**/__pycache__/
+*.py[cod]
+**/.pytest_cache/
+**/.mypy_cache/
+
+# Local data and sync state
+**/data/
+.sync_to_jetson.cache.json
+
+# Backups and build artifacts
+**/*backup*/
+*.obj
+*.tgz
+AgriGuard_setup_kit/ersantho*

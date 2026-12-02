@@ -1,0 +1,1748 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgriGuard — Autonomous Plant Care</title>
+<style>
+:root{
+ --bg:#f3f5f2;--surface:#ffffff;--line:#e2e6e0;--text:#18231d;--muted:#637068;--ink:#111d17;
+ --green:#1f7a4d;--green-d:#175e3a;--green-l:#e6f3ec;
+ --red:#d23c3c;--red-l:#fbeaea;
+ --amber:#b7791f;--amber-l:#fdf3df;
+ --blue:#2b6cb0;--blue-l:#e8f1fb;
+ --r:14px
+}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text)}
+button,input,select,textarea{font:inherit}
+
+/* Header */
+header.top{position:sticky;top:0;z-index:40;background:var(--ink);color:#fff;display:flex;align-items:center;gap:16px;padding:10px 22px;flex-wrap:wrap;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:.2px;cursor:pointer;user-select:none}
+.brand small{display:block;font-weight:500;font-size:11px;color:#9fb3a8;letter-spacing:.08em;text-transform:uppercase}
+
+.nav-tabs{display:flex;gap:6px;background:#1c2c23;padding:4px;border-radius:11px}
+.nav-tab{border:0;background:transparent;color:#a9bbb0;padding:7px 14px;border-radius:8px;font-weight:600;font-size:13px;cursor:pointer;transition:.15s}
+.nav-tab:hover{color:#fff}
+.nav-tab.active{background:var(--green);color:#fff}
+.nav-tab.op-only{display:none}
+body.operator-mode .nav-tab.op-only{display:inline-flex;align-items:center;gap:6px}
+.nav-tab.op-tab.active{background:#b7791f;color:#fff}
+
+.chips{display:flex;gap:8px;flex-wrap:wrap;flex:1;justify-content:flex-end}
+.chip{display:flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;font-size:12.5px;font-weight:600;background:#22332a;color:#cfdcd4}
+.chip i{width:8px;height:8px;border-radius:50%;background:#7b8a81}
+.chip.ok i{background:#4ade80}.chip.warn i{background:#fbbf24}.chip.bad i{background:#f87171}.chip.info i{background:#60a5fa}
+.chip.ok{color:#d9f7e4}.chip.bad{color:#fecaca}.chip.warn{color:#fde8b0}
+.op-only{display:none !important}
+body.operator-mode .op-only{display:flex !important}
+body.operator-mode .op-only-block{display:block !important}
+.op-only-block{display:none !important}
+
+.estop{background:var(--red);color:#fff;border:0;border-radius:10px;padding:9px 20px;font-weight:800;letter-spacing:.06em;cursor:pointer;box-shadow:0 0 0 3px rgba(210,60,60,.25)}
+.estop:hover:not(:disabled){background:#b92f2f}.estop:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+.estop small{font-weight:600;opacity:.8;margin-left:6px;letter-spacing:0}
+
+.notice{background:var(--amber-l);color:#7a5412;border-bottom:1px solid #f0dca8;padding:7px 22px;font-size:12.5px}
+
+/* Layout */
+.workspace{max-width:1420px;margin:0 auto;padding:20px 22px}
+.demo-grid{display:grid;grid-template-columns:1.45fr 1fr;gap:20px;align-items:start}
+.col{display:flex;flex-direction:column;gap:20px;min-width:0}
+@media(max-width:980px){.demo-grid{grid-template-columns:1fr}.workspace{padding:14px}}
+
+/* Tab visibility for Demo workspace */
+body[data-tab="setup"] .tab-patrol{display:none}
+body[data-tab="patrol"] .tab-setup{display:none}
+/* The live camera card is shared by both tabs. Its setup-only chrome (capture,
+   naming, placement note) is hidden on Patrol while #live-frame keeps streaming. */
+body[data-tab="patrol"] .setup-only{display:none !important}
+/* Two-monitor separation: Demo View and Operator Console never render together */
+body:not(.operator-mode) #operator-workspace{display:none !important}
+body.operator-mode #demo-workspace{display:none !important}
+body:not(.operator-mode) .op-only-block{display:none !important}
+body:not(.operator-mode) .op-only{display:none !important}
+
+/* Operator grid (mobile friendly) */
+.op-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:18px;align-items:start}
+/* #pick-mount is a bare wrapper: its injected .card must not become a grid cell */
+.op-grid > #pick-mount{display:contents}
+.op-grid > #pick-mount > .card{min-width:0}
+@media(max-width:600px){.op-grid{grid-template-columns:1fr}}
+
+/* Cards & Controls */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:0 1px 3px rgba(19,32,26,.05)}
+.card h2{margin:0 0 14px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;padding:0 15px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--text);font-weight:600;cursor:pointer;transition:.12s}
+.btn:hover:not(:disabled){border-color:#c3cbc4;background:#f8faf8}
+.btn.primary{background:var(--green);border-color:var(--green);color:#fff}.btn.primary:hover:not(:disabled){background:var(--green-d)}
+.btn.sm{height:32px;padding:0 11px;font-size:13px}
+.btn.danger{color:var(--red)}.btn.danger:hover:not(:disabled){background:var(--red-l);border-color:#efc3c3}
+.btn:disabled{opacity:.42;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.muted{color:var(--muted)}.small{font-size:12.5px}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:11.5px;font-weight:700;background:#eceff0;color:#4d5a53}
+.pill.green{background:var(--green-l);color:var(--green-d)}.pill.amber{background:var(--amber-l);color:#7a5412}
+input[type=text],select,textarea{border:1px solid var(--line);border-radius:10px;padding:0 12px;background:#fff;color:var(--text);min-width:0}
+input[type=text],select{height:38px}
+textarea{padding:10px}
+input[type=text]:focus,select:focus,textarea:focus{outline:2px solid #9fd5b6;border-color:var(--green)}
+
+.stat{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:0 0 12px}
+.stat b{font-size:15px}
+.hint{margin-top:8px;font-size:12.5px;color:var(--muted);min-height:18px}
+.hint.warn{color:var(--amber)}
+
+/* Progress bars */
+.prog-wrap{height:8px;background:#e8ece8;border-radius:999px;overflow:hidden;margin:8px 0 12px}
+.prog-bar{height:100%;width:0%;background:var(--green);border-radius:999px;transition:width .35s ease}
+
+/* Steps */
+.steps{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.step{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:#eff2ee;color:var(--muted);font-weight:600;font-size:13px}
+.step b{width:20px;height:20px;border-radius:50%;background:#d8ded8;color:#fff;display:grid;place-items:center;font-size:11px}
+.step.active{background:var(--blue-l);color:var(--blue)}.step.active b{background:var(--blue)}
+.step.done{background:var(--green-l);color:var(--green-d)}.step.done b{background:var(--green)}
+
+/* Camera & Canvas stage: ONE cell, stacked layers.
+   #stage is data-mode="boot" (placeholder) | "live" (stream) | "still" (frozen photo).
+   Every child is pinned to grid cell 1/1 so a stale canvas can never create a
+   second row under the live feed. */
+.stage{position:relative;border-radius:12px;background:#0f1713;overflow:hidden;min-height:280px;display:grid;place-items:center}
+.stage > *{grid-area:1/1;min-width:0}
+/* Layers by state: the placeholder, the stream and the still never overlap. */
+.stage .live-frame{display:none;width:100%;height:auto;object-fit:contain}
+.stage[data-mode="live"] .live-frame{display:block}
+.stage canvas{display:none;width:100%;height:auto;touch-action:none;cursor:crosshair}
+.stage[data-mode="still"] canvas{display:block}
+.stage .empty{display:none}
+.stage[data-mode="boot"] .empty{display:block}
+/* Frozen frame affordances */
+.stage .frozen-tag{display:none;position:absolute;top:10px;left:10px;z-index:2;background:rgba(17,29,23,.82);color:#fde8b0;border-radius:999px;padding:4px 11px;font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
+.stage[data-mode="still"] .frozen-tag{display:block}
+.stage[data-mode="still"]{outline:2px solid var(--amber);outline-offset:-2px}
+.place-note{background:var(--amber-l);border:1px solid #f0dca8;color:#7a5412;border-radius:10px;padding:9px 12px;font-size:13px;margin:0 0 10px}
+/* Click-a-box naming popover */
+.name-pop{position:relative;margin-top:10px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px;box-shadow:0 6px 18px rgba(0,0,0,.08)}
+.name-pop[hidden]{display:none}
+.name-pop .row{margin-top:8px}
+.name-pop label{font-weight:600;font-size:13px}
+/* Read-only mapped list (Setup tab) */
+.plants.reader .meta .acts{display:none}
+.empty{color:#9fb3a8;text-align:center;padding:40px 20px}
+.empty svg{opacity:.6;margin-bottom:8px}
+
+/* Saved plants */
+.plants{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:12px}
+.plant{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.thumb{position:relative;aspect-ratio:4/3;background:#0f1713}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb .bx{position:absolute;border:2px solid #4ade80;background:rgba(74,222,128,.15);border-radius:3px}
+.plant .meta{padding:9px 11px}.plant .meta b{display:block;font-size:14px}
+.acts{display:flex;gap:6px;margin-top:8px}
+.none{color:var(--muted);padding:10px 0}
+
+/* Mission plant cards */
+.mission-plant-card{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fafbfa;margin-bottom:10px}
+.mission-plant-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.mission-badges{display:flex;gap:6px;flex-wrap:wrap;font-size:12px}
+.mission-badge{padding:3px 9px;border-radius:999px;background:#eef2ef;color:#33403a;font-weight:600}
+
+/* Remote Control (touch-friendly for phone) */
+.remote-grid{display:grid;grid-template-columns:repeat(3,64px);gap:10px;justify-content:center;margin:10px 0}
+.remote-grid .btn{width:64px;height:64px;padding:0;font-size:22px;touch-action:none;user-select:none}
+.remote-status{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin-top:12px}
+
+/* Wheels */
+.wheels{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.front{grid-column:1/3;text-align:center;font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--muted)}
+.wheel{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fafbfa}
+.wheel .wn{font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.08em}
+.wheel .wv{display:block;font-size:20px;font-variant-numeric:tabular-nums;margin:2px 0}
+.wheel .wv.pos{color:var(--green-d)}.wheel .wv.neg{color:var(--red)}
+.wheel small{color:var(--muted);font-variant-numeric:tabular-nums}
+.wheels.stale .wheel{opacity:.5}
+
+/* Arm Calibration & Sensors */
+.arm-cal-banner{padding:10px 12px;border:1px solid #f0dca8;border-radius:10px;background:var(--amber-l);color:#7a5412;font-weight:700}
+.arm-cal-summary{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.arm-cal-summary>div{padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:#fafbfa;min-width:0}
+.arm-cal-summary span{display:block;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.arm-cal-summary b{display:block;margin-top:3px;overflow-wrap:anywhere}
+.arm-cal-joints{display:grid;gap:10px}
+.arm-cal-joint{padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.arm-cal-joint h3{margin:0 0 8px;font-size:14px;display:flex;justify-content:space-between}
+.arm-cal-joint-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.arm-cal-field input[type=number]{width:100%;height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px}
+.arm-cal-field input[type=range]{width:100%;margin:7px 0}
+.arm-cal-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.arm-cal-blockers{padding-left:20px;margin:6px 0 0;font-size:12px}
+.sensor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px}
+.sensor-card{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fafbfa;min-width:0}
+.sensor-card-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.sensor-reading{font-size:20px;font-weight:800;margin:8px 0 6px;font-variant-numeric:tabular-nums}
+.sensor-meta{display:grid;gap:4px;font-size:11.5px;color:var(--muted)}
+.sensor-actuator-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:8px}
+.sensor-actuator{border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:#fafbfa}
+
+/* Logs & Collapsible */
+details.log summary, details.op-fold summary{cursor:pointer;font-weight:700;color:var(--muted);list-style:none;user-select:none}
+details.log summary::-webkit-details-marker, details.op-fold summary::-webkit-details-marker{display:none}
+#log,#mission-events{max-height:200px;overflow:auto;margin-top:10px;font:12px ui-monospace,Menlo,Consolas,monospace;color:#33403a}
+#log div,#mission-events div{padding:3px 0;border-bottom:1px solid #f0f2ef}
+#log span,#mission-events span{color:var(--muted);margin-right:8px}
+
+/* Toasts */
+#toasts{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:60}
+.toast{background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);font-weight:600;max-width:340px;transition:.4s}
+.toast.ok{background:var(--green-d)}.toast.bad{background:#a82f2f}.toast.out{opacity:0;transform:translateY(8px)}
+
+/* ---- Live demo: current robot action banner (driven by the Operator window) ---- */
+.live-action{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:12px;background:var(--green-l);
+ border:1px solid #cfe7db;color:var(--green-d);margin:0 0 14px;transition:background .25s ease,border-color .25s ease}
+.live-action i{width:10px;height:10px;border-radius:50%;background:var(--green);flex:none;box-shadow:0 0 0 4px rgba(31,122,77,.15)}
+.live-action .la-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.live-action .la-label{font-size:17px;font-weight:800;letter-spacing:.01em;line-height:1.2}
+.live-action .la-plant{font-size:12.5px;font-weight:600;opacity:.8}
+.live-action.busy{background:#eef4ff;border-color:#d3e0f7;color:#1f4d8a}
+.live-action.busy i{background:var(--blue);box-shadow:0 0 0 4px rgba(43,108,176,.15);animation:pulse 1.4s ease-in-out infinite}
+.live-action.idle{background:#f2f4f2;border-color:var(--line);color:var(--muted)}
+.live-action.idle i{background:#9aa7a0;box-shadow:none}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.82)}}
+
+/* ---- Detection still shown on the patrol tab after step 3 ---- */
+.detect-shot{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0f1713;margin:0 0 14px}
+.detect-shot[hidden]{display:none}
+.ds-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;background:#fff;border-bottom:1px solid var(--line)}
+.ds-head b{font-size:13.5px}
+.detect-shot img{display:block;width:100%;height:auto}
+.detect-shot canvas{position:absolute;left:0;right:0;bottom:0;width:100%;height:auto;pointer-events:none}
+
+/* ---- Mapped plant cards: active highlight + live badges ---- */
+.plant.active{border-color:var(--green);box-shadow:0 0 0 2px rgba(31,122,77,.28)}
+.plant .meta .active-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--green);color:#fff;
+ font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;vertical-align:middle}
+.plant-badges{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.pb{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:#eef2ef;color:#33403a}
+.pb b{font-weight:800;opacity:.62;font-size:10px;letter-spacing:.04em;text-transform:uppercase}
+.pb.healthy{background:var(--green-l);color:var(--green-d)}
+.pb.partial{background:var(--amber-l);color:#7a5412}
+.pb.sick{background:var(--red-l);color:#9d2b2b}
+.pb.ripe{background:#fdeee2;color:#9a4b12}
+.pb.needs-water{background:var(--blue-l);color:#1f4d8a}
+.pb.moisture-ok{background:var(--green-l);color:var(--green-d)}
+
+/* ---- Operator: Live Patrol Controls ---- */
+.lp-actives{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.lp-active{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 13px;font-weight:700;font-size:13px;cursor:pointer}
+.lp-active:hover{border-color:#c3cbc4;background:#f8faf8}
+.lp-active.on{background:var(--green);border-color:var(--green);color:#fff}
+.step-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.step-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:#fff}
+.step-row .step-n{width:24px;height:24px;flex:none;border-radius:50%;background:#e7ebe8;color:#55635c;display:grid;place-items:center;font-weight:800;font-size:12px}
+.step-row .step-body{flex:1;min-width:0}
+.step-row .step-title{font-weight:700;font-size:13.5px}
+.step-row .step-sub{font-size:12px;color:var(--muted)}
+.step-row .step-btn{flex:none}
+.step-row.done{background:#f4f8f5;border-color:#d6e7dc}
+.step-row.done .step-n{background:var(--green);color:#fff}
+.step-row.current{border-color:var(--green);box-shadow:0 0 0 2px rgba(31,122,77,.18)}
+.step-row.current .step-n{background:var(--green);color:#fff}
+.step-row.locked{opacity:.55}
+.step-row.locked .step-btn{display:none}
+/* Detection overlay drawn on top of the LIVE stream (does not cover the video) */
+.stage .live-overlay{display:none;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.stage[data-mode="live"] .live-overlay.visible{display:block}
+.lp-group{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+.lp-group-label{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.lp-actives{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.lp-active{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 13px;font-weight:700;font-size:13px;cursor:pointer}
+.lp-active:hover{border-color:#c3cbc4;background:#f8faf8}
+.lp-active.on{background:var(--green);border-color:var(--green);color:#fff}
+
+.live-det-flash{position:absolute;inset:0;z-index:12;background:#0f1713;display:none;align-items:center;justify-content:center}
+.live-det-flash.show{display:flex}
+.live-det-flash img{width:100%;height:100%;object-fit:contain;display:block}
+.live-det-flash canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.live-det-badge{position:absolute;top:10px;left:10px;z-index:13;background:rgba(17,29,23,.88);color:#4ade80;border:1px solid rgba(74,222,128,.45);padding:5px 12px;border-radius:999px;font-size:12.5px;font-weight:700;letter-spacing:.02em}
+</style>
+</head>
+<body data-tab="setup">
+
+<header class="top">
+ <div class="brand" id="brand-logo" title="AgriGuard">
+  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c0-6 1-9 6-12-.5 6-2 9-6 12z"/><path d="M12 21c0-5-1-8-6-10 .3 5 2 8 6 10z"/></svg>
+  <div>AgriGuard<small>Autonomous Plant Care</small></div>
+ </div>
+
+ <nav class="nav-tabs" aria-label="Dashboard views">
+  <button class="nav-tab active" data-tab-btn="setup">1. First-Time Setup</button>
+  <button class="nav-tab" data-tab-btn="patrol">2. Autonomous Patrol</button>
+  <button class="nav-tab op-only op-tab" data-tab-btn="operator">Operator Console</button>
+ </nav>
+
+ <div class="chips">
+  <div class="chip off" id="c-link"><i></i><span>Disconnected</span></div>
+  <div class="chip off op-only" id="c-fw"><i></i><span>Firmware —</span></div>
+  <div class="chip off" id="c-state"><i></i><span>Standby</span></div>
+  <div class="chip off" id="c-cam"><i></i><span>Camera</span></div>
+ </div>
+
+ <button class="estop" id="b-stop" disabled>STOP<small>Esc</small></button>
+</header>
+
+<div class="notice op-only-block">Operator mode active (?operator=1 or Ctrl+Shift+O). STOP is a software stop — keep hardware motor power switch within reach.</div>
+
+<!-- ================= DEMO WORKSPACE (ON-CAMERA) ================= -->
+<main class="workspace" id="demo-workspace">
+ <div class="demo-grid">
+  <!-- LEFT COLUMN: Vision & Camera -->
+  <div class="col">
+   <!-- Live Robot Camera: shared by BOTH tabs (no tab-* class), so the stream
+        never restarts when switching to patrol. Setup-only chrome is .setup-only. -->
+   <section class="card">
+    <h2>Live Robot Camera <span class="pill" id="cam-preview-state">stopped</span> <span class="muted small" id="det-info"></span></h2>
+    <div class="row setup-only" style="margin-bottom:10px">
+     <button class="btn primary" id="b-cap">Capture &amp; freeze view</button>
+     <button class="btn sm" id="b-back-live" hidden>Back to live view</button>
+    </div>
+    <div class="place-note setup-only" id="place-note">Place the robot where it can see every plant in the bed, then press <b>Capture &amp; freeze view</b>. The photo stays in this panel and you can click each plant to give it a name.</div>
+    <div class="stage" id="stage" data-mode="boot">
+     <span class="frozen-tag" id="frozen-tag">Frozen frame &mdash; not live</span>
+     <div class="empty" id="stage-empty">
+      <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3.5"/></svg>
+      <div id="stage-empty-title">Starting camera</div>
+      <div class="small" id="stage-empty-note">Press Capture &amp; freeze view to keep one frame of the whole bed.</div>
+     </div>
+     <img class="live-frame" id="live-frame" alt="Live camera preview">
+     <canvas id="live-overlay" class="live-overlay" width="640" height="360"></canvas>
+     <canvas id="cv" width="640" height="360"></canvas>
+     <div class="live-det-flash" id="live-det-flash"><span class="live-det-badge" id="live-det-badge">Vision Detection</span><img id="live-det-img" alt="Detection frame"><canvas id="live-det-cv" width="640" height="360"></canvas></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+     <button class="btn sm" id="b-preview-start">Start camera</button>
+     <button class="btn sm" id="b-preview-stop" disabled>Pause camera</button>
+     <span class="muted small" id="cam-preview-detail">Camera opens on demand.</span>
+    </div>
+    <div class="name-pop setup-only" id="name-pop" hidden>
+     <label for="plant-name-input">Name this plant</label>
+     <div class="row" style="margin-top:6px">
+      <input type="text" id="plant-name-input" maxlength="40" placeholder="e.g. Tomato A" style="flex:1">
+     </div>
+     <div class="row">
+      <button class="btn primary sm" id="b-save-plant">Save plant</button>
+      <button class="btn sm" id="b-cancel-name">Cancel</button>
+      <span class="muted small" id="name-box-info"></span>
+     </div>
+    </div>
+    <div class="hint setup-only" id="savehint"></div>
+   </section>
+  </div>
+
+  <!-- RIGHT COLUMN: Session (Setup) OR Patrol/Care (Patrol) -->
+  <div class="col">
+   <!-- Setup Session (Setup tab) -->
+   <section class="card tab-setup">
+    <h2>Setup Session <span class="pill" id="s-status">none</span></h2>
+    <div class="stat">
+     <span class="muted">Garden / Route</span><b id="s-name">No active setup</b>
+     <span class="muted">Mapped Plants</span><b id="s-count">0</b>
+     <span class="muted">Home Origin</span><b id="s-home">not recorded</b>
+    </div>
+    <div class="row" style="margin-bottom:8px">
+     <input type="text" id="new-name" placeholder="New route name" maxlength="40" style="flex:1">
+     <button class="btn primary sm" id="b-new">New</button>
+    </div>
+    <div class="row" style="margin-bottom:8px">
+     <select id="sel-setups" style="flex:1"></select>
+     <button class="btn sm" id="b-load">Load</button>
+    </div>
+    <div class="row">
+     <button class="btn sm" id="b-home">Set HOME</button>
+     <button class="btn primary sm" id="b-finish">Finish Setup</button>
+    </div>
+    <div class="hint" id="s-hint"></div>
+   </section>
+
+   <!-- Auto Travel: operator console only. Kept out of Setup on purpose. -->
+
+   <!-- Autonomous Patrol / Full Mission (Patrol tab) -->
+   <section class="card tab-patrol">
+    <h2>Autonomous Patrol <span class="pill green" id="mission-state">READY</span></h2>
+    <div class="live-action idle" id="live-action">
+     <i></i>
+     <div class="la-text">
+      <span class="la-label" id="live-action-label">Idle</span>
+      <span class="la-plant" id="live-action-plant"></span>
+     </div>
+    </div>
+    <!-- Detection still: shown only after step 3 runs the vision model -->
+    <div class="detect-shot" id="detect-shot" hidden>
+     <div class="ds-head">
+      <b id="detect-shot-title">Inspecting</b>
+      <span class="pill green" id="detect-shot-conf"></span>
+     </div>
+     <img id="detect-shot-img" alt="Detection frame">
+     <canvas id="detect-shot-overlay" width="640" height="360"></canvas>
+    </div>
+    <div class="stat">
+     <span class="muted">Current Stage</span><b id="mission-stage">IDLE</b>
+     <span class="muted">Mission ID</span><b id="mission-id">not started</b>
+    </div>
+    <div class="row">
+     <button class="btn primary" id="b-mission-start">Start Patrol</button>
+     <button class="btn" id="b-mission-pause" disabled>Pause</button>
+     <button class="btn" id="b-mission-continue" disabled>Resume</button>
+     <button class="btn danger" id="b-mission-abort" disabled>Abort</button>
+    </div>
+    <div id="mission-reason" class="hint">Ready to patrol your garden.</div>
+    <div id="mission-plants" style="margin-top:12px"><div class="none">Start patrol to view live plant diagnostics.</div></div>
+    <details class="log op-only-block" style="margin-top:10px"><summary>Mission event log</summary><div id="mission-events"></div></details>
+   </section>
+
+   <!-- Mapped Plants: read-only on Setup (edits/navigation are operator actions) -->
+   <section class="card">
+    <h2>Mapped Plants <span class="pill" id="p-count">0</span></h2>
+    
+    <div id="plants" class="plants reader"><div class="none">No plants mapped yet.</div></div>
+   </section>
+  </div>
+ </div>
+</main>
+
+<!-- ================= HIDDEN OPERATOR CONSOLE (?operator=1 or Ctrl+Shift+O) ================= -->
+<main class="workspace" id="operator-workspace">
+ <div class="op-grid">
+  <!-- 0. Live Patrol Controls: the operator drives the patrol one step at a time -->
+  <section class="card" id="live-patrol-card">
+   <h2>Live Patrol Controls <span class="pill" id="patrol-step-pill">step 1 / 6</span></h2>
+   <div class="hint" id="patrol-step-hint" style="margin:0 0 10px">Press <b>Start patrol</b> to begin. Nothing moves until you press the next step.</div>
+   <ol class="step-list" id="patrol-steps"></ol>
+   <div class="hint" id="patrol-step-status"></div>
+
+   <div class="lp-group">
+    <div class="row" style="justify-content:space-between">
+     <button class="btn sm" id="lp-clear-action">Clear Action / Idle</button>
+     <span class="muted small" id="lp-active-name">no plant</span>
+    </div>
+   </div>
+  </section>
+
+  <section class="card">
+   <h2>Arm Control <span class="pill" id="s-arm">unknown</span></h2>
+   <div id="a-armtext" class="muted small" style="margin-bottom:8px">Waiting for arm telemetry.</div>
+   <div class="row" style="gap:6px">
+    <button class="btn primary sm" id="b-arm" disabled>Arm</button>
+    <button class="btn sm" id="b-arm-reset" disabled>Reset latch</button>
+    <button class="btn sm" type="button" id="b-arm-travel">Travel pose</button>
+    <button class="btn sm" type="button" id="b-arm-apply-sliders" disabled>Apply sliders</button>
+    <button class="btn sm danger" type="button" id="b-arm-detach" disabled>Detach</button>
+   </div>
+   <div class="row" style="gap:6px;margin-top:10px">
+    <button class="btn sm arm-preset" type="button" data-preset="0">Preset</button>
+    <button class="btn sm arm-preset" type="button" data-preset="1">Soil</button>
+    <button class="btn sm arm-preset" type="button" data-preset="2">Soil insert</button>
+    <button class="btn sm arm-preset" type="button" data-preset="3">Pump</button>
+    <button class="btn sm arm-preset" type="button" data-preset="4">Pump in</button>
+    <button class="btn sm arm-preset" type="button" data-preset="5">Grip A</button>
+    <button class="btn sm arm-preset" type="button" data-preset="6">Grip B</button>
+    <button class="btn sm arm-preset" type="button" data-preset="7">Grip C</button>
+    <button class="btn sm arm-preset" type="button" data-preset="8">Grip D</button>
+    <button class="btn sm arm-preset" type="button" data-preset="9">Grip E</button>
+    <button class="btn sm arm-preset" type="button" data-preset="10">Grip F</button>
+    <button class="btn sm arm-preset" type="button" data-preset="11">Grip G</button>
+   </div>
+   <div id="arm-test-sliders" style="display:grid;gap:10px;margin-top:12px"></div>
+   <div class="hint" id="a-hint">Startup commands: [48,98,65,90,85].</div>
+  </section>
+
+  
+  <!-- 1. Remote Control (Top priority for phone control) -->
+  <section class="card">
+   <h2>Remote Control <span class="pill amber" id="remote-mode">LOCKED</span></h2>
+   <div class="row" style="justify-content:center;margin-bottom:8px">
+    <button class="btn primary sm" id="b-remote-unlock">Unlock Remote</button>
+    <button class="btn danger sm" id="b-remote-lock" disabled>Lock</button>
+    <button class="btn sm" id="b-caps-refresh">Refresh CAPS</button>
+   </div>
+   <div class="remote-grid">
+    <div></div><button class="btn" data-remote="F" title="Forward">&#9650;</button><div></div>
+    <button class="btn" data-remote="SPIN_L" title="Spin left">&#8634;</button>
+    <button class="btn" data-remote="STOP" title="Stop">&#9632;</button>
+    <button class="btn" data-remote="SPIN_R" title="Spin right">&#8635;</button>
+    <button class="btn" data-remote="L" title="Strafe left">&#9664;</button>
+    <button class="btn" data-remote="B" title="Reverse">&#9660;</button>
+    <button class="btn" data-remote="R" title="Strafe right">&#9654;</button>
+   </div>
+   <div class="row" style="justify-content:center;gap:8px;margin-top:10px">
+    <button class="btn sm pump-test" type="button" data-pump="WATER" disabled>Water pump</button>
+    <button class="btn sm pump-test" type="button" data-pump="TREAT" disabled>Treat pump</button>
+    <button class="btn sm pump-test" type="button" data-pump="BOTH" disabled>Both pumps</button>
+   </div>
+   <div class="remote-status">
+    <span class="muted">Command</span><b id="remote-command">STOP</b>
+    <span class="muted">Heading</span><b id="remote-heading">0&deg;</b>
+    <span class="muted">Output</span><b id="remote-output">Motion locked</b>
+   </div>
+   <div class="hint">Hold buttons or use WASD / Q / E / Arrows (only active in Operator mode).</div>
+  </section>
+
+  <div style="display:none" aria-hidden="true"><span id="t-state"></span><b id="t-plant"></b><b id="t-prog"></b><b id="t-pose"></b><div id="t-prog-bar"></div><button id="b-abort"></button><div id="t-hint"></div><select id="nav-plant"></select><button id="b-nav-select"></button></div>
+<!-- 3. Pick sequence mounts here (pick_panel.js) -->
+  <div id="pick-mount"></div>
+
+  <!-- 4. Manual Travel Overrides -->
+  <section class="card">
+   <h2>Travel Overrides</h2>
+   <div class="row">
+    <button class="btn" id="b-center-target" disabled>Center target</button>
+    <button class="btn primary" id="b-manual-arrived" disabled>Confirm manual arrival</button>
+   </div>
+   <div class="hint" id="center-target-status">Center assist is idle.</div>
+  </section>
+
+  <!-- 3. Arm Control & Presets -->
+  <!-- 4. Test Scan (collapsed debug) -->
+  <section class="card">
+   <details class="op-fold">
+    <summary>Test Scan (<span id="ts-state">idle</span>)</summary>
+    <div style="margin-top:12px">
+     <div class="row" style="margin-bottom:8px">
+      <button class="btn sm" id="b-testscan" disabled>Test scan</button>
+      <button class="btn sm" id="b-testscan-stop" disabled>Abort test scan</button>
+     </div>
+     <div id="ts-stage" class="muted small">No test scan started.</div>
+     <div id="ts-front" class="muted small">Front ToF: unknown</div>
+     <div id="ts-results" class="muted small">Model results: none</div>
+     <img id="ts-image" alt="Latest Test Scan image" style="display:none;max-width:100%;margin-top:8px">
+     <div class="hint" id="ts-hint"></div>
+    </div>
+   </details>
+  </section>
+
+  <!-- 5. Preflight & Serial (collapsed debug) -->
+  <section class="card" id="preflight-wrap">
+   <details class="op-fold">
+    <summary>Preflight &amp; Serial (<span id="pf-state">checking</span>)</summary>
+    <div style="margin-top:12px">
+     <div id="preflight"></div>
+     <div class="row" style="margin-top:10px">
+      <button class="btn sm" id="b-testcam">Test camera</button>
+      <button class="btn sm" id="b-serial-reconnect">Reconnect serial</button>
+     </div>
+    </div>
+   </details>
+  </section>
+
+  <!-- 6. Wheel Travel (collapsed debug) -->
+  <section class="card">
+   <details class="op-fold">
+    <summary>Wheel Travel</summary>
+    <div style="margin-top:12px">
+     <div class="row" style="margin-bottom:8px"><button class="btn sm" id="b-zero">Zero encoders</button></div>
+     <div class="wheels" id="wheels"><div class="front">&#9650; FRONT</div>
+      <div class="wheel"><span class="wn">LF</span><b class="wv" id="w0">&mdash;</b><small id="r0">raw &mdash;</small></div>
+      <div class="wheel"><span class="wn">RF</span><b class="wv" id="w1">&mdash;</b><small id="r1">raw &mdash;</small></div>
+      <div class="wheel"><span class="wn">LR</span><b class="wv" id="w2">&mdash;</b><small id="r2">raw &mdash;</small></div>
+      <div class="wheel"><span class="wn">RR</span><b class="wv" id="w3">&mdash;</b><small id="r3">raw &mdash;</small></div>
+     </div>
+     <div class="hint" id="enc-hint">No encoder data.</div>
+    </div>
+   </details>
+  </section>
+
+  <!-- 7. Demo Editor -->
+  <section class="card">
+   <details class="op-fold">
+    <summary>Demo Editor (<span id="demo-state">idle</span>)</summary>
+    <div style="margin-top:12px">
+     <div class="row" style="margin-bottom:8px">
+      <input id="demo-name" placeholder="Demo name" maxlength="40" style="flex:1">
+      <select id="demo-list" style="flex:1"></select>
+     </div>
+     <div class="row" style="margin-bottom:8px">
+      <select id="demo-step-type" style="flex:1">
+       <option value="wait">wait</option>
+       <option value="arm_pose">arm_pose</option>
+       <option value="wheel_pulse">wheel_pulse</option>
+       <option value="vision_scan">vision_scan</option>
+       <option value="approach_front">approach_front</option>
+       <option value="if_no_strawberry">if_no_strawberry</option>
+      </select>
+      <button class="btn sm" id="demo-add">Add</button>
+      <button class="btn sm" id="demo-edit">Edit</button>
+     </div>
+     <textarea id="demo-json" rows="10" spellcheck="false" style="width:100%;font-family:monospace"></textarea>
+     <div class="row" style="margin-top:8px">
+      <button class="btn sm" id="demo-save">Save</button>
+      <button class="btn sm" id="demo-validate">Validate</button>
+      <button class="btn sm" id="demo-simulate">Simulate</button>
+      <button class="btn sm danger" id="demo-play">Play once</button>
+      <button class="btn sm" id="demo-abort">Abort</button>
+     </div>
+     <div class="row" style="margin-top:8px">
+      <button class="btn sm" id="demo-up">Up</button>
+      <button class="btn sm" id="demo-down">Down</button>
+      <button class="btn sm" id="demo-duplicate">Duplicate</button>
+      <button class="btn sm" id="demo-delete">Delete</button>
+     </div>
+     <div id="demo-progress" class="muted small" style="margin-top:8px">Current step: none</div>
+     <div id="demo-result" class="muted small">Reason: none</div>
+     <img id="demo-image" alt="Latest Demo image" style="display:none;max-width:100%;margin-top:8px">
+     <div id="demo-results" class="muted small">Latest model results: none</div>
+     <div id="demo-front" class="muted small">Front ToF: unknown</div>
+    </div>
+   </details>
+  </section>
+
+  <!-- 8. Environmental Sensor Diagnostics -->
+  <section class="card" id="sensor-diagnostics">
+   <details class="op-fold">
+    <summary>Environmental Sensor Diagnostics</summary>
+    <div class="hint">Diagnostic status only.</div>
+    <div id="sensor-list" class="muted small">Checking sensor status...</div>
+   </details>
+  </section>
+
+  <!-- 9. Arm Bench Calibration -->
+  <section class="card" id="arm-calibration-panel">
+   <details class="op-fold">
+    <summary>Arm Bench Calibration (Offline Draft)</summary>
+    <div style="margin-top:10px">
+     <div class="arm-cal-banner">Draft editing only. No calibration motion is available from this panel.</div>
+     <div class="arm-cal-summary">
+      <div><span>Backend / serial</span><b id="arm-cal-backend">Checking status</b></div>
+      <div><span>Firmware arm capability</span><b id="arm-cal-capability">Unknown</b></div>
+      <div><span>Arm state</span><b id="arm-cal-state">Unknown</b></div>
+      <div><span>Arm telemetry freshness</span><b id="arm-cal-freshness">Unknown</b></div>
+      <div><span>Position trust</span><b id="arm-cal-trust">Not reported</b></div>
+      <div><span>Calibration motion</span><b id="arm-cal-motion">Disabled</b></div>
+      <div><span>Feature gates</span><b id="arm-cal-gates">Unknown</b></div>
+     </div>
+     <div class="row" style="margin:10px 0">
+      <button class="btn sm" type="button" id="arm-cal-preset-travel">Preset: Travel [48,98,65,90,85]</button>
+     </div>
+     <div class="arm-cal-joints" id="arm-cal-joints"></div>
+     <div class="arm-cal-actions">
+      <button class="btn primary sm" id="arm-cal-apply" disabled>Apply / Move (disabled)</button>
+      <button class="btn sm" id="arm-cal-reset">Reset draft</button>
+      <button class="btn sm" id="arm-cal-export">Export JSON</button>
+     </div>
+     <ul class="arm-cal-blockers" id="arm-cal-blockers"><li>Checking read-only status.</li></ul>
+    </div>
+   </details>
+  </section>
+
+  <!-- 10. System Event Log -->
+  <section class="card">
+   <details class="log">
+    <summary>System Event Log</summary>
+    <div id="log"></div>
+   </details>
+  </section>
+ </div>
+</main>
+
+<div id="toasts"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const S={st:null,photo:null,img:null,box:null,cands:[],cand:null,detState:null,travelBusy:false,dryrun:null,keyP:'',keyL:'',frozen:false,opPlant:null};
+
+/* ===== Live demo sync (Operator window -> Demo window) =====================
+   No backend: the Operator Console publishes a tiny state object and every
+   other window on the same PC renders it. BroadcastChannel is the primary
+   transport; localStorage + the 'storage' event is the fallback (and the
+   only carrier between two different browser processes). Nothing else in
+   this file writes demo state directly. */
+const DEMO_CH='agriguard_demo_sync';
+const DEMO_KEY='agriguard_demo_state_v1';
+const DEMO_ACTIONS={SICK:'Inspecting plant',HARVEST:'Harvesting',WATER:'Watering plant',
+ TREAT:'Applying treatment',BOTH:'Watering & applying treatment',SOIL:'Collecting soil moisture data'};
+/* Banner text per patrol step. The banner always matches the current step. */
+const ACTION_TEXT={
+ start:'Patrolling',
+ navigate:'Navigating to plant',
+ inspect:'Inspecting plant',
+ soil:'Collecting soil moisture data',
+ act:'Care action',
+ next:'Patrolling'
+};
+function demoDefaultState(){return {action:'Idle',actionSeq:0,activePlant:null,plants:{},
+ detection:null,livePlants:{},activePlantId:null,updatedAt:0}}
+let demoState=demoDefaultState();
+let demoChannel=null;
+const demoSubscribers=[];
+let demoStorageBound=false;
+function demoNotifyAll(){demoSubscribers.forEach(fn=>{try{fn(demoState)}catch(e){}})}
+try{if('BroadcastChannel' in window)demoChannel=new BroadcastChannel(DEMO_CH)}catch(e){demoChannel=null}
+
+function demoReadStorage(){
+ try{const raw=localStorage.getItem(DEMO_KEY);if(!raw)return null;
+  const parsed=JSON.parse(raw);
+  if(!parsed||typeof parsed!=='object'||typeof parsed.updatedAt!=='number')return null;
+  return parsed}catch(e){return null}
+}
+function demoNormalize(raw){
+ const base=demoDefaultState();
+ if(!raw||typeof raw!=='object')return base;
+ return {action:typeof raw.action==='string'?raw.action:base.action,
+  actionSeq:Number(raw.actionSeq)||0,
+  activePlant:typeof raw.activePlant==='string'?raw.activePlant:null,
+  plants:(raw.plants&&typeof raw.plants==='object')?raw.plants:{},
+  // Patrol fields must survive the sync or the Demo monitor never sees them.
+  detection:(raw.detection&&typeof raw.detection==='object')?raw.detection:null,
+  livePlants:(raw.livePlants&&typeof raw.livePlants==='object')?raw.livePlants:{},
+  activePlantId:typeof raw.activePlantId==='string'?raw.activePlantId:null,
+  updatedAt:Number(raw.updatedAt)||0};
+}
+function demoMergePlant(prev,patch){
+ const out=Object.assign({},prev||{});
+ ['health','ripe','soil'].forEach(k=>{if(patch&&patch[k]!==undefined)out[k]=patch[k]});
+ return out;
+}
+function publishDemoState(patch){
+ if(!patch)return demoState;
+ const next=demoNormalize(demoState);
+ if(patch.action!==undefined){next.action=String(patch.action);next.actionSeq=(next.actionSeq||0)+1}
+ if(patch.activePlant!==undefined)next.activePlant=patch.activePlant||null;
+ if(patch.plants&&typeof patch.plants==='object'){
+  Object.keys(patch.plants).forEach(id=>{next.plants[id]=demoMergePlant(next.plants[id],patch.plants[id])});
+ }
+ if(patch.detection!==undefined)next.detection=patch.detection||null;
+ if(patch.livePlants!==undefined)next.livePlants=(patch.livePlants&&typeof patch.livePlants==='object')?patch.livePlants:{};
+ if(patch.activePlantId!==undefined)next.activePlantId=patch.activePlantId||null;
+ next.updatedAt=Date.now();
+ demoState=next;
+ try{localStorage.setItem(DEMO_KEY,JSON.stringify(next))}catch(e){/* private mode */}
+ try{if(demoChannel)demoChannel.postMessage(next)}catch(e){/* channel closed */}
+ return demoState;
+}
+/* Accept only newer state, so the two transports cannot fight each other. */
+function demoAccept(raw){
+ const incoming=demoNormalize(raw);
+ if(!incoming.updatedAt)return false;
+ if(incoming.updatedAt<=demoState.updatedAt)return false;
+ demoState=incoming;
+ return true;
+}
+function subscribeDemoState(cb){
+ const handler=raw=>{if(demoAccept(raw))cb(demoState)};
+ if(demoChannel)demoChannel.onmessage=ev=>{if(demoAccept(ev&&ev.data))demoNotifyAll()};
+ if(!demoStorageBound){
+  demoStorageBound=true;
+  window.addEventListener('storage',ev=>{
+   if(ev.key!==DEMO_KEY||!ev.newValue)return;
+   try{demoAccept(JSON.parse(ev.newValue))&&demoNotifyAll()}catch(e){}
+  });
+ }
+ demoSubscribers.push(cb);
+ const seeded=demoReadStorage();
+ if(seeded)demoAccept(seeded);
+ return handler;
+}
+const P={requested:false};
+
+/* --- Mode & Tab Management --- */
+function isOperatorMode(){return document.body.classList.contains('operator-mode')}
+function setTab(tab){
+ if(tab==='operator'&&!isOperatorMode())tab='setup';
+ document.body.dataset.tab=tab;
+ document.querySelectorAll('[data-tab-btn]').forEach(b=>b.classList.toggle('active',b.dataset.tabBtn===tab));
+}
+function setOperatorMode(on,switchToOp){
+ document.body.classList.toggle('operator-mode',on);
+ if(on&&switchToOp)setTab('operator');
+ else if(!on&&document.body.dataset.tab==='operator')setTab('setup');
+}
+document.querySelectorAll('[data-tab-btn]').forEach(b=>{
+ b.onclick=()=>setTab(b.dataset.tabBtn);
+});
+if(new URLSearchParams(location.search).get('operator')==='1'){
+ setOperatorMode(true,true);
+}
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey&&e.shiftKey&&(e.key==='O'||e.key==='o')){
+  e.preventDefault();
+  const next=!isOperatorMode();
+  setOperatorMode(next,next);
+  toast(next?'Operator mode enabled':'Demo mode active',next?'':'ok');
+ }
+});
+let logoClicks=0,logoTimer=null;
+$('brand-logo').onclick=()=>{
+ logoClicks++;
+ clearTimeout(logoTimer);
+ logoTimer=setTimeout(()=>{logoClicks=0},600);
+ if(logoClicks>=3){
+  logoClicks=0;
+  const next=!isOperatorMode();
+  setOperatorMode(next,next);
+  toast(next?'Operator mode enabled':'Demo mode active',next?'':'ok');
+ }
+};
+
+function toast(m,k){const t=document.createElement('div');t.className='toast '+(k||'');t.textContent=m;$('toasts').appendChild(t);setTimeout(()=>t.classList.add('out'),3200);setTimeout(()=>t.remove(),3700)}
+async function api(url,o){o=o||{};const opt={method:o.method||'GET',headers:{}};
+ if(isOperatorMode())opt.headers['X-AgriGuard-Operator']='1';
+ if(o.json!==undefined){opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(o.json)}
+ else if(o.body!==undefined){opt.headers['Content-Type']=o.type;opt.body=o.body}
+ let r;try{r=await fetch(url,opt)}catch(e){return{ok:false,status:0,data:{error:'Network error'}}}
+ let d={};try{const ct=r.headers.get('content-type')||'';d=ct.indexOf('json')>=0?await r.json():{error:r.status===413?'File too large (max 16 MB)':'HTTP '+r.status}}catch(e){d={error:'HTTP '+r.status}}
+ return{ok:r.ok,status:r.status,data:d}}
+function chip(id,k,t){const e=$(id);if(!e)return;e.className='chip '+k;e.querySelector('span').textContent=t}
+function travelState(s){const t=s.travel||{enabled:false,job:null},j=t.job;return{enabled:!!t.enabled,job:j,busy:!!(j&&(j.state==='RUNNING'||j.state==='ARRIVING'))}}
+function poseText(p){return p?((p.valid?'':'invalid ')+p.x_mm+'/'+p.y_mm+' mm '+p.heading_deg+'\u00b0'):''}
+
+/* ---- Live demo overlay: rendered from demoState on both windows ---------- */
+function demoPlantName(id){
+ const su=S.st&&S.st.setup;
+ if(!id)return '';
+ const plant=su?su.plants.find(p=>p.id===id):null;
+ return plant?plant.name:id;
+}
+function renderLiveAction(){
+ const box=$('live-action');if(!box)return;
+ const raw=String(demoState.action||'').trim();
+ const idle=!raw||raw.toLowerCase()==='idle';
+ $('live-action-label').textContent=idle?'Idle':raw;
+ const who=currentMissionPlant();
+ const whoName=who?who.label:(demoState.activePlantId?demoPlantName(demoState.activePlantId):'');
+ $('live-action-plant').textContent=idle?'Waiting for the next task':whoName;
+ box.className='live-action '+(idle?'idle':'busy');
+}
+function renderPlantBadges(){
+ const wrap=$('plants');if(!wrap)return;
+ wrap.querySelectorAll('[data-plant-id]').forEach(card=>{
+  const id=card.getAttribute('data-plant-id');
+  const info=(demoState.plants||{})[id]||{};
+  const active=!!(demoState.activePlant&&demoState.activePlant===id);
+  card.classList.toggle('active',active);
+  const tag=card.querySelector('.active-tag');if(tag)tag.hidden=!active;
+  const host=card.querySelector('.plant-badges');
+  if(!host)return;
+  const parts=[];
+  if(info.health){
+   const cls=info.health==='Sick'?'sick':(info.health==='Partially Sick'?'partial':'healthy');
+   parts.push('<span class="pb '+cls+'"><b>Health</b>'+esc(info.health)+'</span>');
+  }
+  if(info.ripe)parts.push('<span class="pb ripe"><b>Ripe</b>Ready</span>');
+  if(info.soil){
+   const cls=info.soil==='Needs Water'?'needs-water':'moisture-ok';
+   parts.push('<span class="pb '+cls+'"><b>Soil</b>'+esc(info.soil)+'</span>');
+  }
+  host.innerHTML=parts.join('');
+ });
+}
+/* Step 3 result: the captured frame with a detection box and label. */
+function renderDetectShot(){
+ const box=$('detect-shot');if(!box)return;
+ const det=demoState.detection;
+ if(!det||!det.box||!det.photo_id){box.hidden=true;return}
+ box.hidden=false;
+ $('detect-shot-title').textContent='Inspecting'+(demoState.activePlant?(' \u00b7 '+demoPlantName(demoState.activePlant)):'');
+ $('detect-shot-conf').textContent=det.conf?Math.round(det.conf*100)+'%':'';
+ const img=$('detect-shot-img'),src='/api/photo/'+det.photo_id;
+ if(img.getAttribute('src')!==src)img.src=src;
+ const draw=()=>{
+  const over=$('detect-shot-overlay');
+  const W=img.naturalWidth||640,H=img.naturalHeight||360;
+  over.width=W;over.height=H;
+  over.style.top=(img.offsetTop||0)+'px';
+  const o=over.getContext('2d');o.clearRect(0,0,W,H);
+  const b=det.box,x=b.x*W,y=b.y*H,bw=b.w*W,bh=b.h*H;
+  o.lineWidth=Math.max(3,W/200);o.strokeStyle='#4ade80';o.strokeRect(x,y,bw,bh);
+  o.fillStyle='rgba(74,222,128,.16)';o.fillRect(x,y,bw,bh);
+  const label=(det.cls||'plant')+(det.conf?(' \u00b7 '+Math.round(det.conf*100)+'%'):'');
+  o.font='700 '+Math.max(16,W/40)+'px system-ui,sans-serif';
+  const pad=8,tw=o.measureText(label).width+pad*2,th=Math.max(26,W/30),ly=Math.max(0,y-th);
+  o.fillStyle='rgba(31,122,77,.95)';o.fillRect(x,ly,tw,th);
+  o.fillStyle='#fff';o.fillText(label,x+pad,ly+th*0.72);
+ };
+ if(img.complete&&img.naturalWidth)draw();else img.onload=draw;
+}
+function renderDemoOverlay(){renderLiveAction();renderPlantBadges();drawLiveOverlay();renderDetectShot();renderLiveMissionCards()}
+
+function renderCameraPreview(c,mode){
+ // The live stream now lives inside the Setup card; nothing to paint elsewhere.
+ // Kept as a no-op hook so render() stays readable if a status label returns.
+}
+
+function render(s){
+ S.st=s;
+ renderCameraPreview(s.camera_preview,S.frozen?'frozen':undefined);
+ const linked=s.connected&&!s.stale;
+ chip('c-link',linked?'ok':(s.reconnecting?'warn':'bad'),
+  linked?'Robot Online':(s.reconnecting?'Reconnecting...':'Offline'));
+ const firmwareLabel=s.firmware_verified?'Setup firmware':(s.connected&&s.caps?'Telemetry verified':'Firmware \u2014');
+ chip('c-fw',(s.firmware_verified||(s.connected&&s.caps))?'ok':'off',firmwareLabel);
+ const m=s.latched?['bad','Latched']:s.moving?['info','Moving']:s.armed?['ok','Ready']:['off','Standby'];
+ chip('c-state',m[0],m[1]);
+ chip('c-cam',s.camera==='none'?'off':'ok',s.camera==='none'?'Camera Off':'Camera Ready');
+ const tv=travelState(s);S.travelBusy=tv.busy;
+ $('b-preview-start').disabled=s.camera==='none'||P.requested;
+ $('b-preview-stop').disabled=!P.requested;
+ const spinEnabled=!!(s.caps&&s.caps.SPIN===1&&tv.enabled&&tv.job&&tv.job.state==='RUNNING');
+ document.querySelectorAll('[data-remote="SPIN_L"],[data-remote="SPIN_R"]').forEach(button=>{button.disabled=!spinEnabled});
+ $('b-stop').disabled=!s.connected;
+
+ const e=s.encoders;
+ if(e){
+  for(let i=0;i<4;i++){
+   const v=e.wheel_mm[i],w=$('w'+i);
+   w.textContent=(v>0?'+':'')+v.toFixed(1)+' mm';
+   w.className='wv '+(v>0.5?'pos':v<-0.5?'neg':'');
+   $('r'+i).textContent='raw '+e.raw[i];
+  }
+  $('wheels').className='wheels'+(e.fresh?'':' stale');
+  $('enc-hint').textContent='Mean '+e.mean_wheel_mm.toFixed(1)+' mm \u00b7 '+(e.fresh?'updated '+e.age_s.toFixed(1)+' s ago':'STALE');
+ }else{
+  for(let i=0;i<4;i++){$('w'+i).textContent='\u2014';$('w'+i).className='wv';$('r'+i).textContent='raw \u2014'}
+  $('wheels').className='wheels stale';
+  $('enc-hint').textContent='No encoder data.';
+ }
+ $('b-zero').disabled=!(e&&e.fresh);
+
+ const su=s.setup;
+ $('s-name').textContent=su?su.name:'No active setup';
+ $('s-count').textContent=su?su.plants.length:0;
+ $('s-home').textContent=su&&su.home?'recorded':'not recorded';
+ const ps=$('s-status');
+ ps.textContent=su?su.status.replace('_',' '):'none';
+ ps.className='pill '+(su?(su.status==='in_progress'?'green':'amber'):'');
+ const open=su&&su.status==='in_progress';
+ $('b-home').disabled=!open||!(e&&e.fresh)||tv.busy;
+ $('b-finish').disabled=!open||!su.plants.length||tv.busy;
+ $('s-hint').textContent=!su?'Create or load a route to start mapping plants.':(!open?'Route finished and ready for patrol.':(!(e&&e.fresh)?'Waiting for robot telemetry.':(tv.busy?'Navigating to plant...':'')));
+ $('p-count').textContent=su?su.plants.length:0;
+
+ const kp=su?JSON.stringify([su.status,su.plants.map(p=>[p.id,p.name,p.status,p.selected_photo_id,p.arrival_photo_id,p.relative_pose]),isOperatorMode()]):'';
+ if(kp!==S.keyP){
+  S.keyP=kp;
+  const ops=isOperatorMode()&&su&&su.status==='in_progress';
+  $('plants').innerHTML=su&&su.plants.length?su.plants.map(p=>{
+   const pid=p.arrival_photo_id||p.selected_photo_id||'',st=p.status||'incomplete';
+   const cls=st==='ARRIVED'?'green':(st==='TRAVELING'?'amber':(st==='FAILED'||st==='ABORTED'?'':''));
+   const acts=ops?'<div class="acts"><button class="btn sm" data-act="rename" data-id="'+esc(p.id)+'">Rename</button><button class="btn sm" data-act="nav" data-id="'+esc(p.id)+'">Navigate</button><button class="btn sm danger" data-act="delete" data-id="'+esc(p.id)+'">Delete</button></div>':'';
+   return '<div class="plant" data-plant-id="'+esc(p.id)+'"><div class="thumb"><img loading="lazy" src="/api/photo/'+esc(pid)+'" alt=""><div class="bx" style="left:'+p.box.x*100+'%;top:'+p.box.y*100+'%;width:'+p.box.w*100+'%;height:'+p.box.h*100+'%"></div></div><div class="meta"><b>'+esc(p.name)+'<span class="active-tag" hidden>Active</span></b><span class="muted small"><span class="pill '+cls+'">'+esc(st.toLowerCase())+'</span></span><div class="plant-badges"></div>'+acts+'</div></div>';
+  }).join(''):'<div class="none">No plants mapped yet.</div>';
+  const hint=$('plants-reader-hint');
+  if(hint)hint.textContent=isOperatorMode()?'Operator console: rename, navigate or delete a mapped plant.':'Live plant status on this monitor is updated by the operator.';
+  $('plants').classList.toggle('reader',!ops);
+ renderPlantBadges();
+ lpRenderActives();
+  const sel=$('nav-plant');
+  if(sel){
+   const keep=sel.value;
+   const opts=su&&su.plants.length?su.plants.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+esc((p.status||'').toLowerCase())+'</option>').join(''):'<option value="">No mapped plants</option>';
+   sel.innerHTML=opts;if(keep&&su&&su.plants.some(p=>p.id===keep))sel.value=keep;
+   S.opPlant=su&&sel.value?su.plants.find(p=>p.id===sel.value)||null:null;
+  }
+ }
+
+ const j=tv.job;
+ const pct=j?Math.round((j.progress||0)*100):0;
+ $('t-state').textContent=tv.enabled?(j?j.state.toLowerCase():'idle'):'standby';
+ $('t-state').className='pill '+(j&&j.state==='RUNNING'?'amber':(j&&j.state==='ARRIVED'?'green':''));
+ $('t-plant').textContent=j?j.plant_id:'\u2014';
+ $('t-prog').textContent=j?pct+'%':'\u2014';
+ $('t-prog-bar').style.width=(j?pct:0)+'%';
+ $('t-pose').textContent=(j&&j.relative_pose)?poseText(j.relative_pose):'\u2014';
+ $('b-abort').disabled=!(j&&(j.state==='RUNNING'||j.state==='ARRIVING'));
+ $('b-manual-arrived').disabled=!(tv.enabled&&j&&j.state==='RUNNING');
+ const centerReady=!!(tv.enabled&&j&&j.state==='RUNNING'&&!centerAssistActive);
+ $('b-center-target').disabled=!centerReady;
+ if(!centerReady&&!centerAssistActive){
+  const blockers=[];
+  if(!tv.enabled)blockers.push('travel not enabled');
+  if(!j||j.state!=='RUNNING')blockers.push('no active travel job');
+  if(!s.connected)blockers.push('Arduino disconnected');
+  if(s.stale)blockers.push('serial stale');
+  if(!s.armed)blockers.push('press Arm');
+  if(s.latched)blockers.push('reset latch');
+  if(!s.caps||s.caps.SPIN!==1)blockers.push('SPIN CAP missing');
+  if(!S.photo||!S.cand||S.detState!=='ok')blockers.push('select a detected plant');
+  $('center-target-status').textContent='Center assist blocked: '+blockers.join('; ')+'.';
+ }
+ if($('b-nav-select'))$('b-nav-select').disabled=!(tv.enabled&&!tv.busy&&$('nav-plant')&&$('nav-plant').value&&(!j||j.state!=='RUNNING'));
+ $('t-hint').textContent=!tv.enabled?'Auto travel is disabled (AGRIGUARD_TRAVEL=off). Mapping still works.':(j?(j.state==='RUNNING'?'Navigating to '+j.plant_id+'...':(j.state==='ARRIVED'?'Arrived at plant. Pose and photo saved.':(j.state==='ABORTED'?'Navigation cancelled.':('Navigation error: '+(j.error||'unknown'))))):'Pick a mapped plant, then press Navigate to plant.');
+ $('b-cap').disabled=s.camera==='none'||tv.busy;
+
+ // Restore the frozen setup frame after a reload so the boxes stay meaningful.
+ if(!S.frozen&&!P.requested&&su&&su.capture&&!S.img){
+  showPhoto({photo_id:su.capture.photo_id});
+ }
+
+ const ev=(s.events||[]).slice().reverse(),kl=JSON.stringify(ev.map(x=>x.time+x.message));
+ if(kl!==S.keyL){S.keyL=kl;$('log').innerHTML=ev.map(x=>'<div><span>'+new Date(x.time*1000).toLocaleTimeString()+'</span>'+esc(x.message)+'</div>').join('')||'<div>No events</div>'}
+ steps();
+}
+
+function mappedCount(){const su=S.st&&S.st.setup;return su?su.plants.length:0}
+function pendingHits(){const mapped=new Set();((S.st&&S.st.setup)||{plants:[]}).plants.forEach(p=>mapped.add(p.box.x+'|'+p.box.y+'|'+p.box.w+'|'+p.box.h));
+ return S.cands.filter(d=>!mapped.has(d.x+'|'+d.y+'|'+d.w+'|'+d.h))}
+function steps(){
+ const su=S.st&&S.st.setup,hp=!!S.img,n=mappedCount(),left=S.detState==='ok'?pendingHits().length:0;
+ let w='';
+ if(!su)w='Create or load a route first (Setup Session panel)';
+ else if(su.status!=='in_progress')w='This route is finished (switch to 2. Autonomous Patrol)';
+ else if(S.travelBusy)w='Travel in progress. Open the Operator Console to cancel it.';
+ else if(!hp)w='Place the robot so it sees every plant, then press Capture & freeze view';
+ else if(S.detState==='detecting')w='Running vision model...';
+ else if(S.detState==='unavailable')w='Vision detector unavailable \u2014 nothing can be mapped';
+ else if(S.detState==='empty')w='No plants detected \u2014 reposition the robot and capture again';
+ else if(S.detState==='failed')w='Detection failed \u2014 capture again';
+ else if(!S.cand&&left>0)w='Click a detected plant box, then name it';
+ else if(!S.cand&&n>0)w='Every detected plant is mapped \u2014 press Finish Setup, then open 2. Autonomous Patrol';
+ else if(S.cand)w='Name the selected plant and press Save plant';
+ $('savehint').textContent=w||'';
+ $('b-save-plant').disabled=!S.cand||!hp;
+ $('det-info').textContent=S.cands.length?(n+' mapped \u00b7 '+left+' left'):(n?n+' mapped':'');
+}
+
+async function poll(){const r=await api('/api/status');if(r.ok)render(r.data)}
+async function pollRemote(){
+ const r=await api('/api/remote/status');
+ if(!r.ok)return;
+ $('remote-command').textContent=r.data.command||'STOP';
+ $('remote-heading').textContent=(r.data.heading_deg||0)+'\u00b0';
+ $('remote-mode').textContent=r.data.unlocked?'UNLOCKED':'LOCKED';
+ $('remote-mode').className='pill '+(r.data.unlocked?'green':'amber');
+ $('remote-output').textContent=r.data.unlocked?'Serial motion enabled':'Motion locked';
+ $('b-remote-unlock').disabled=!!r.data.unlocked;
+ $('b-remote-lock').disabled=!r.data.unlocked;
+ document.querySelectorAll('.pump-test').forEach(button=>{button.disabled=!r.data.unlocked});
+ document.querySelectorAll('[data-remote]').forEach(button=>{
+  if(button.dataset.remote==='STOP')button.disabled=!r.data.unlocked;
+  else if(button.dataset.remote==='SPIN_L'||button.dataset.remote==='SPIN_R'){
+   const status=S.st;
+   button.disabled=!r.data.unlocked||!status||!status.caps||status.caps.SPIN!==1;
+  }else button.disabled=!r.data.unlocked;
+ });
+}
+
+$('b-remote-unlock').onclick=async()=>{
+ if(!confirm('Enable real remote-control motion? Keep wheels raised, people clear, and STOP reachable.'))return;
+ const r=await api('/api/remote/unlock',{method:'POST',json:{confirm:true}});
+ toast(r.ok?'Remote control unlocked':(r.data.error||'Unlock refused'),r.ok?'ok':'bad');
+ pollRemote();
+};
+$('b-caps-refresh').onclick=async()=>{
+ const r=await api('/api/caps/refresh',{method:'POST',json:{}});
+ toast(r.ok?'CAPS requested':(r.data.error||'CAPS refresh failed'),r.ok?'ok':'bad');
+ setTimeout(poll,500);
+};
+$('b-remote-lock').onclick=async()=>{
+ const r=await api('/api/remote/lock',{method:'POST',json:{}});
+ toast(r.ok?'Remote control locked and STOP sent':(r.data.error||'Lock failed'),r.ok?'ok':'bad');
+ pollRemote();
+};
+document.querySelectorAll('.pump-test').forEach(button=>{
+ button.onclick=async()=>{
+  const pump=button.dataset.pump;
+  const label=pump==='WATER'?'Water pump':(pump==='TREAT'?'Treat pump':'Both pumps');
+  if(!confirm('Run '+label+' for 3 seconds? Keep the pump and supplies clear.'))return;
+  const r=await api('/api/pump/test',{method:'POST',json:{pump}});
+  toast(r.ok?label+' started for 3 seconds':(r.data.error||label+' refused'),r.ok?'ok':'bad');
+  if(r.ok)lpPublishAction(DEMO_ACTIONS[pump]||'Watering plant');
+  poll();
+ };
+});
+document.querySelectorAll('[data-remote]').forEach(b=>{
+ let pressed=false;
+ b.onpointerdown=async e=>{
+  e.preventDefault();
+  if(b.setPointerCapture)b.setPointerCapture(e.pointerId);
+  if(b.dataset.remote==='STOP'){
+   await api('/api/remote/command',{method:'POST',json:{command:'STOP',action:'release'}});
+   pollRemote();return;
+  }
+  pressed=true;
+  const r=await api('/api/remote/command',{method:'POST',json:{command:b.dataset.remote,action:'press'}});
+  if(r.ok)pollRemote();else toast(r.data.error||'Remote command refused','bad');
+ };
+ const release=async()=>{
+  if(!pressed)return;
+  pressed=false;
+  const r=await api('/api/remote/command',{method:'POST',json:{command:'STOP',action:'release'}});
+  if(r.ok)pollRemote();
+ };
+ b.onpointerup=release;
+ b.onpointercancel=release;
+});
+
+const heldKeys={};
+const keyRemoteMap={ArrowUp:'F',ArrowDown:'B',ArrowLeft:'L',ArrowRight:'R',w:'F',W:'F',s:'B',S:'B',a:'L',A:'L',d:'R',D:'R',q:'SPIN_L',Q:'SPIN_L',e:'SPIN_R',E:'SPIN_R',' ':'STOP'};
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&S.st&&S.st.connected){cmd('STOP');return}
+ // Remote driving is Operator-only and never while typing or on a control.
+ if(!isOperatorMode())return;
+ if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
+ const t=e.target;
+ const tag=(t&&t.tagName)||'';
+ if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||tag==='BUTTON'||tag==='OPTION')return;
+ if(t&&t.isContentEditable)return;
+ const command=keyRemoteMap[e.key]||keyRemoteMap[e.key.toLowerCase()];
+ if(!command||heldKeys[e.key])return;
+ heldKeys[e.key]=true;e.preventDefault();
+ api('/api/remote/command',{method:'POST',json:{command,action:'press'}}).then(r=>{
+  if(r.ok)pollRemote();else toast(r.data.error||'Remote command refused','bad');
+ });
+});
+document.addEventListener('keyup',e=>{
+ if(!heldKeys[e.key])return;
+ delete heldKeys[e.key];e.preventDefault();
+ api('/api/remote/command',{method:'POST',json:{command:'STOP',action:'release'}}).then(r=>{if(r.ok)pollRemote()});
+});
+
+async function cmd(c){const r=await api('/api/command',{method:'POST',json:{command:c}});toast(r.ok?'Sent '+c.replace(',',' '):(r.data.error||'Refused'),r.ok?'':'bad');poll()}
+// ---- Setup camera: one live view that can be frozen into a still -----------
+// The stage has exactly one visible layer, chosen by data-mode:
+//   live  -> #live-frame (camera stream)
+//   still -> #cv (the frozen photo + detection boxes)
+function stageMode(mode){
+ $('stage').dataset.mode=mode;
+ $('stage-empty-title').textContent=mode==='boot'?'Camera paused':'Starting camera';
+ $('stage-empty-note').textContent=mode==='boot'?'Press Start camera to preview, or Capture & freeze view.':'Waiting for the first frame from the robot camera.';
+}
+function startLiveFrame(){
+ S.frozen=false;S.photo=null;S.img=null;S.cand=null;S.cands=[];S.box=null;S.detState=null;
+ // Drop the previous still so it can never leak into the live view.
+ const c=$('cv');c.width=0;c.height=0;
+ $('savehint').textContent='';
+ setFrozen(false);
+ $('live-frame').src='/api/camera/stream?t='+Date.now();P.requested=true;
+ stageMode('live');
+ showNamePop(null);steps();
+}
+function stopLiveFrame(){$('live-frame').removeAttribute('src');P.requested=false}
+function setFrozen(on){
+ S.frozen=!!on;
+ $('b-back-live').hidden=!S.frozen;
+ $('place-note').hidden=!!S.frozen;
+ $('b-cap').textContent=S.frozen?'Capture new frame':'Capture & freeze view';
+ if(S.frozen)stopLiveFrame();
+ stageMode(S.frozen?'still':'live');
+}
+function showNamePop(hit){
+ const pop=$('name-pop');
+ if(!hit){pop.hidden=true;S.box=null;return}
+ S.box={x:hit.x,y:hit.y,w:hit.w,h:hit.h};
+ pop.hidden=false;
+ const used=(S.st&&S.st.setup?S.st.setup.plants:[]).length;
+ $('plant-name-input').value='Plant '+(used+1);
+ $('name-box-info').textContent='Box '+(Math.round(hit.x*100))+'%, '+(Math.round(hit.y*100))+'% \u00b7 '+(Math.round(hit.conf*100))+'% '+hit.cls;
+ $('plant-name-input').focus();$('plant-name-input').select();
+}
+$('b-back-live').onclick=()=>{startLiveFrame();steps()};
+$('b-cancel-name').onclick=()=>{S.cand=null;showNamePop(null);draw();steps()};
+/* ---- Live camera stream: one <img> inside the shared stage --------------- */
+function plantCaptureLive(){return P.requested&&!(S.st&&S.st.camera_preview&&S.st.camera_preview.last_error)}
+function startCameraFrame(){$('live-frame').src='/api/camera/stream?t='+Date.now()}
+function reconnectLive(onDraw){
+ if(!P.requested)return;
+ stageMode('live');startCameraFrame();if(onDraw)onDraw();
+}
+$('b-preview-start').onclick=()=>{
+ if(P.requested||!S.st||S.st.camera==='none')return;
+ startLiveFrame();
+ $('cam-preview-state').textContent='starting';$('cam-preview-state').className='pill amber';
+ $('b-preview-start').disabled=true;$('b-preview-stop').disabled=false;
+};
+$('b-preview-stop').onclick=()=>{
+ P.requested=false;$('live-frame').removeAttribute('src');
+ S.frozen=false;$('b-back-live').hidden=true;$('place-note').hidden=false;
+ $('b-cap').textContent='Capture & freeze view';
+ stageMode('boot');
+ $('cam-preview-state').textContent='paused';$('cam-preview-state').className='pill';
+ $('cam-preview-detail').textContent='Camera opens on demand.';
+ $('b-preview-start').disabled=!S.st||S.st.camera==='none';$('b-preview-stop').disabled=true;
+};
+$('live-frame').onload=()=>{
+ if(!P.requested)return;
+ if(!S.frozen)stageMode('live');
+ $('cam-preview-state').textContent='live';$('cam-preview-state').className='pill green';
+ $('cam-preview-detail').textContent='Streaming from the robot camera';
+};
+$('live-frame').onerror=()=>{
+ if(!P.requested)return;
+ $('cam-preview-state').textContent='error';$('cam-preview-state').className='pill amber';
+ $('cam-preview-detail').textContent='Stream disconnected';
+};
+$('b-stop').onclick=()=>cmd('STOP');
+$('b-zero').onclick=async()=>{const r=await api('/api/encoders/zero',{method:'POST',json:{}});toast(r.ok?'Encoders zeroed':(r.data.error||'Failed'),r.ok?'ok':'bad');poll()};
+
+async function list(sel){const r=await api('/api/setups');if(!r.ok)return;const cur=sel||(S.st&&S.st.setup&&S.st.setup.id);
+ $('sel-setups').innerHTML=r.data.length?r.data.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===cur?' selected':'')+'>'+esc(x.name)+' \u00b7 '+esc(x.status.replace('_',' '))+' \u00b7 '+x.plants+' plants</option>').join(''):'<option value="">No saved routes</option>'}
+$('b-new').onclick=async()=>{const n=$('new-name').value.trim();const r=await api('/api/setup',{method:'POST',json:n?{name:n}:{}});
+ toast(r.ok?'Route created':(r.data.error||'Failed'),r.ok?'ok':'bad');if(r.ok){$('new-name').value='';await list(r.data.id)}poll()};
+$('b-load').onclick=async()=>{const id=$('sel-setups').value;if(!id)return;const r=await api('/api/setup/load',{method:'POST',json:{id:id}});toast(r.ok?'Route loaded':(r.data.error||'Failed'),r.ok?'ok':'bad');poll()};
+$('b-home').onclick=async()=>{const r=await api('/api/setup/home',{method:'POST',json:{}});toast(r.ok?'HOME recorded':(r.data.error||'Failed'),r.ok?'ok':'bad');poll()};
+$('b-finish').onclick=async()=>{if(!confirm('Finish setup and lock this patrol route?'))return;const r=await api('/api/setup/finish',{method:'POST',json:{}});toast(r.ok?'Route saved! Ready for Autonomous Patrol':(r.data.error||'Failed'),r.ok?'ok':'bad');list();poll()};
+
+const cv=$('cv'),cx=cv.getContext('2d');
+function showPhoto(p){S.photo=p;S.cand=null;S.cands=[];S.box=null;S.detState=null;const im=new Image();
+ im.onload=()=>{S.img=im;const sc=Math.min(1,1280/im.naturalWidth);cv.width=Math.round(im.naturalWidth*sc);cv.height=Math.round(im.naturalHeight*sc);S.frozen=true;setFrozen(true);draw();steps()};
+ im.onerror=()=>{S.img=null;S.frozen=false;setFrozen(false);toast('Photo failed to load','bad');steps()};
+ im.src='/api/photo/'+p.photo_id+'?t='+Date.now()}
+function draw(){if(!S.img||!S.frozen)return;const W=cv.width,H=cv.height;cx.drawImage(S.img,0,0,W,H);const lw=Math.max(2,W/400);cx.font=Math.max(12,W/55)+'px sans-serif';
+ const mapped={};((S.st&&S.st.setup)||{plants:[]}).plants.forEach(p=>{mapped[p.box.x+'|'+p.box.y+'|'+p.box.w+'|'+p.box.h]=p.name});
+ if(S.cand){const b=S.cand,x=b.x*W,y=b.y*H,w=b.w*W,h=b.h*H;cx.fillStyle='rgba(0,0,0,.35)';cx.fillRect(0,0,W,y);cx.fillRect(0,y+h,W,H-y-h);cx.fillRect(0,y,x,h);cx.fillRect(x+w,y,W-x-w,h);cx.lineWidth=lw;cx.strokeStyle='#4ade80';cx.strokeRect(x,y,w,h)}
+ S.cands.forEach((d,i)=>{const x=d.x*W,y=d.y*H,w=d.w*W,h=d.h*H,sel=S.cand&&S.cand.candidate_id===d.candidate_id;
+  const named=mapped[d.x+'|'+d.y+'|'+d.w+'|'+d.h];
+  cx.setLineDash(sel?[]:[8,5]);cx.lineWidth=lw;
+  cx.strokeStyle=named?'#9fb3a8':(sel?'#4ade80':'#fbbf24');cx.strokeRect(x,y,w,h);cx.setLineDash([]);
+  cx.fillStyle=named?'#9fb3a8':(sel?'#4ade80':'#fbbf24');
+  cx.fillText(named?named+' \u2713':((i+1)+' \u00b7 '+Math.round(d.conf*100)+'%'),x+4,Math.max(14,y-5))})}
+$('b-cap').onclick=async()=>{const b=$('b-cap');
+ if(!onSetupTab())return;
+ if(S.frozen&&S.img&&!(S.st&&S.st.setup&&S.st.setup.plants.length)){
+  if(!confirm('Replace the frozen frame with a new photo?'))return;
+ }else if(S.frozen&&S.img){
+  toast('Frame already frozen with mapped plants; keeping it','bad');return;
+ }
+ b.disabled=true;const label=b.textContent;b.textContent='Capturing...';
+ const r=await api('/api/photo/capture',{method:'POST',json:{}});
+ b.disabled=false;b.textContent=label;
+ if(!r.ok){toast(r.data.error||'Capture failed','bad');poll();return}
+ if(r.data.capture_note)toast(r.data.capture_note,'bad');
+ showPhoto(r.data);
+ await runDetect();
+};
+$('b-save-plant').onclick=async()=>{
+ if(!S.photo||!S.cand)return;
+ const input=$('plant-name-input'),name=input.value.trim();
+ if(!name){toast('Enter a name for this plant','bad');input.focus();return}
+ const b=$('b-save-plant');b.disabled=true;
+ const r=await api('/api/plants/map',{method:'POST',json:{photo_id:S.photo.photo_id,candidate_id:S.cand.candidate_id,name}});
+ b.disabled=false;
+ if(r.ok){toast('Saved '+r.data.plant.name,'ok');S.cand=null;showNamePop(null);S.keyP='';await poll();draw();steps()}
+ else{toast(r.data.error||'Not saved','bad');steps()}
+};
+$('plant-name-input').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('b-save-plant').click()}});
+$('b-abort').onclick=async()=>{const r=await api('/api/travel/abort',{method:'POST',json:{}});toast(r.ok?'Travel cancelled':(r.data.error||'Failed'),r.ok?'ok':'bad');poll()};
+if($('nav-plant'))$('nav-plant').onchange=()=>{const su=S.st&&S.st.setup,id=$('nav-plant').value;
+ S.opPlant=su?su.plants.find(p=>p.id===id)||null:null;S.keyP='';poll()};
+if($('b-nav-select'))$('b-nav-select').onclick=async()=>{const id=$('nav-plant').value;if(!id)return;
+ const r=await api('/api/plants/'+encodeURIComponent(id)+'/select',{method:'POST',json:{}});
+ toast(r.ok?'Navigating to '+r.data.plant.name:(r.data.error||'Refused'),r.ok?'ok':'bad');S.keyP='';poll()};
+$('b-manual-arrived').onclick=async()=>{const r=await api('/api/travel/manual/confirm',{method:'POST',json:{}});toast(r.ok?'Arrival confirmed':(r.data.error||'Confirm refused'),r.ok?'ok':'bad');poll()};
+
+let centerAssistActive=false,centerAssistPulses=0;
+async function stopCenterAssist(reason){
+ centerAssistActive=false;centerAssistPulses=0;
+ await api('/api/travel/dryrun/abort',{method:'POST',json:{}});
+ await api('/api/remote/command',{method:'POST',json:{command:'STOP'}});
+ $('b-center-target').disabled=false;$('center-target-status').textContent=reason;poll();
+}
+$('b-center-target').onclick=async()=>{
+ if(!S.photo||!S.cand||S.detState!=='ok'){toast('Select a detected plant first','bad');return}
+ const start=await api('/api/travel/dryrun/start',{method:'POST',json:{photo_id:S.photo.photo_id,candidate_id:S.cand.candidate_id}});
+ if(!start.ok){toast(start.data.error||'Could not start center assist','bad');return}
+ centerAssistActive=true;centerAssistPulses=0;$('b-center-target').disabled=true;
+ $('center-target-status').textContent='Center assist running...';
+ async function pollCenter(){
+  if(!centerAssistActive)return;
+  const r=await api('/api/travel/dryrun/status');
+  if(!r.ok)return setTimeout(pollCenter,500);
+  const d=r.data||{},error=d.alignment_error;
+  if(d.observation_state==='STALE'||d.observation_state==='FAILED'){await stopCenterAssist('Stopped: target/frame unavailable.');return}
+  if(typeof error!=='number'){await stopCenterAssist('Stopped: target lost.');return}
+  if(Math.abs(error)<=0.08){await stopCenterAssist('Centered within tolerance.');return}
+  if(centerAssistPulses>=12){await stopCenterAssist('Stopped: pulse budget reached.');return}
+  const command=error>0?'SPIN_R':'SPIN_L';
+  const move=await api('/api/remote/command',{method:'POST',json:{command}});
+  if(!move.ok){await stopCenterAssist(move.data.error||'Stopped.');return}
+  centerAssistPulses++;
+  $('center-target-status').textContent='Centering: '+(error>0?'spin right':'spin left')+' \u00b7 '+(error*100).toFixed(1)+'% \u00b7 '+centerAssistPulses+'/12';
+  setTimeout(pollCenter,650);
+ }
+ setTimeout(pollCenter,650);
+};
+async function runDetect(){
+ if(!S.photo)return;S.detState='detecting';S.cand=null;S.cands=[];S.box=null;draw();steps();
+ const r=await api('/api/detect',{method:'POST',json:{photo_id:S.photo.photo_id}});
+ if(!r.ok){S.detState=r.status===503?'unavailable':'failed';toast(r.data.error||'Detection failed','bad');draw();steps();return}
+ S.cands=r.data.kept||[];S.detState=S.cands.length?'ok':'empty';
+ if(!S.cands.length)toast('No plants detected \u2014 reposition and capture again','bad');
+ draw();steps();
+}
+function onSetupTab(){return document.body.dataset.tab==='setup'}
+cv.onclick=ev=>{
+ if(!onSetupTab())return;
+ if(!S.img||!S.cands.length)return;
+ if(!S.frozen){toast('Capture a frame first so the boxes match the photo','bad');return}
+ const r=cv.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width,y=(ev.clientY-r.top)/r.height;
+ const hit=S.cands.filter(d=>x>=d.x&&x<=d.x+d.w&&y>=d.y&&y<=d.y+d.h).sort((a,b)=>a.w*a.h-b.w*b.h)[0];
+ if(!hit)return;
+ if(S.photo&&S.st&&S.st.setup&&S.st.setup.capture&&S.st.setup.capture.photo_id!==S.photo.photo_id){
+  toast('This photo is not the frozen setup frame; capture a new frame','bad');return}
+ S.cand=hit;showNamePop(hit);draw();steps();
+};
+$('plants').onclick=async ev=>{
+ const b=ev.target.closest('button[data-act]');if(!b)return;
+ const su=S.st&&S.st.setup;if(!su||su.status!=='in_progress')return;
+ const p=su.plants.find(x=>x.id===b.dataset.id);if(!p)return;
+ const url='/api/plants/'+encodeURIComponent(p.id);
+ if(b.dataset.act==='rename'){
+  const n=prompt('New name for '+p.name,p.name);if(n===null)return;
+  const r=await api(url,{method:'PATCH',json:{name:n}});
+  toast(r.ok?'Renamed':(r.data.error||'Failed'),r.ok?'ok':'bad');
+ }else if(b.dataset.act==='nav'){
+  const r=await api(url+'/select',{method:'POST',json:{}});
+  toast(r.ok?'Navigating to '+p.name:(r.data.error||'Navigation refused'),r.ok?'ok':'bad');
+ }else if(b.dataset.act==='delete'){
+  if(!confirm('Delete "'+p.name+'"?'))return;
+  const r=await api(url,{method:'DELETE'});
+  toast(r.ok?'Deleted':(r.data.error||'Failed'),r.ok?'ok':'bad');
+ }
+ S.keyP='';poll();
+};
+
+async function refreshPreflight(){
+ const r=await api('/api/preflight'),d=r.data||{},box=$('preflight');
+ box.textContent='';
+ if(!r.ok||!d.checks){
+  $('pf-state').textContent='unavailable';$('pf-state').className='pill amber';
+  const row=document.createElement('div');row.textContent=d.error||'Preflight unavailable';row.style.color='#c62828';box.appendChild(row);return;
+ }
+ const colors={pass:'#2e7d32',fail:'#c62828',warn:'#ef6c00',not_fitted:'#757575'};
+ d.checks.forEach(c=>{const row=document.createElement('div');row.textContent=c.label+': '+c.state+(c.detail?' ('+c.detail+')':'');row.style.color=colors[c.state]||'#000';box.appendChild(row)});
+ const ps=$('pf-state');ps.textContent=d.blocking_ok?(d.ok?'ready':'warnings'):'blocked';ps.className='pill '+(d.blocking_ok?(d.ok?'green':'amber'):'amber');
+}
+$('b-testcam').onclick=async()=>{
+ const b=$('b-testcam');b.disabled=true;const t=b.textContent;b.textContent='Testing...';
+ const r=await api('/api/photo/capture',{method:'POST',json:{}});
+ b.textContent=t;b.disabled=false;
+ toast(r.ok?'Camera OK ('+r.data.width+'x'+r.data.height+')':(r.data.error||'Capture failed'),r.ok?'ok':'bad');
+ refreshPreflight();poll();
+};
+
+async function refreshArm(){
+ const r=await api('/api/status');
+ if(!r.ok){$('b-arm-apply-sliders').disabled=true;$('a-hint').textContent='Arm status unavailable.';return}
+ const s=r.data,a=s.arm,state=a&&a.state,travel=travelState(s);
+ $('a-armtext').textContent=a?state+(a.angles?' \u2014 commanded: '+a.angles.join(', '):''):'No arm telemetry';
+ const armReady=s.connected&&!s.stale&&!travel.busy;
+ $('b-arm').disabled=!armReady||s.latched||s.armed;
+ $('b-arm-reset').disabled=!armReady;
+ const armJointReady=armReady&&state&&(state==='PARTIAL'||state==='INITIALIZED');
+ for(let i=0;i<5;i++){const sl=$('arm-test-slider-'+i);if(sl)sl.disabled=!armJointReady}
+ const ps=$('s-arm');ps.textContent=state==='INITIALIZED'?'ready':(state?state.toLowerCase():'unknown');ps.className='pill';
+ $('b-arm-apply-sliders').disabled=!(['PARTIAL','INITIALIZED'].includes(state))||state==='MOVING';
+ $('b-arm-detach').disabled=!(['PARTIAL','INITIALIZED'].includes(state))||state==='MOVING';
+}
+$('b-arm').onclick=()=>cmd('ARM');
+$('b-arm-reset').onclick=()=>cmd('RESET');
+$('b-arm-detach').onclick=async()=>{
+ if(!confirm('Detach all arm servos? Support the arm first.'))return;
+ const r=await api('/api/arm/detach',{method:'POST',json:{confirm:true}});
+ toast(r.ok?'Arm detached':(r.data.error||'Detach refused'),r.ok?'ok':'bad');refreshArm();
+};
+$('b-serial-reconnect').onclick=async()=>{
+ const r=await api('/api/serial/reconnect',{method:'POST',json:{}});
+ toast(r.ok?'Serial reconnect requested':(r.data.error||'Reconnect refused'),r.ok?'ok':'bad');poll();
+};
+$('b-arm-apply-sliders').onclick=async()=>{
+ const angles=[];for(let i=0;i<5;i++)angles.push(Number($('arm-test-slider-'+i).value));
+ const ok=await sendArmPose(angles);toast(ok?'Slider pose sent':'Slider pose refused',ok?'ok':'bad');refreshArm();
+};
+$('b-arm-travel').onclick=()=>sendArmPose([48,98,65,90,85]);
+
+/* ===== Live Patrol Controls (Operator) -> Demo View ======================
+   Everything here only publishes demo state; rendering happens in
+   renderDemoOverlay() on every window, including this one. */
+let lpDetection=null;           // {photo_id, kept:{cls,conf,...}}
+function lpPlants(){const su=S.st&&S.st.setup;return su?su.plants:[]}
+/* ---- Patrol step machine (operator-driven; loops through all plants) ---- */
+const PATROL_STEPS=[
+ {id:'start',   btn:'Start Patrol',              title:'Start patrol',       sub:'Begin autonomous patrol across all mapped plants'},
+ {id:'navigate',btn:'Drive to Plant',            title:'Navigate to plant',  sub:'Move to the current plant'},
+ {id:'inspect', btn:'Inspect Plant (Detect)',    title:'Inspect plant',      sub:'Capture photo, run vision model & flash detection box on Live Camera'},
+ {id:'soil',    btn:'Read Soil Moisture',        title:'Read soil moisture', sub:'Insert probe and update soil status on Auto Patrol'},
+ {id:'act',     btn:'Run Care Action',           title:'Care action',        sub:'Update watering, treatment & harvest status on Auto Patrol'},
+ {id:'next',    btn:'Next Plant',                title:'Next plant',         sub:'Advance to the next plant (or finish after last plant)'}
+];
+let patrolIdx=0;
+let patrolPlantIdx=0;
+let patrolMission=null;
+let liveDetTimer=null;
+
+function patrolPlantList(){
+ const mPlants=(patrolMission&&Array.isArray(patrolMission.plants)&&patrolMission.plants.length)?patrolMission.plants:null;
+ if(mPlants)return mPlants.map((p,i)=>({id:p.id||('plant_'+p.plant),name:'Plant '+p.plant,raw:p,index:i}));
+ const su=S.st&&S.st.setup;
+ if(su&&Array.isArray(su.plants)&&su.plants.length)return su.plants.map((p,i)=>({id:p.id,name:p.name||('Plant '+(i+1)),raw:p,index:i}));
+ return [{id:'plant_1',name:'Plant 1',index:0},{id:'plant_2',name:'Plant 2',index:1},{id:'plant_3',name:'Plant 3',index:2}];
+}
+function patrolTotalPlants(){return Math.max(1,patrolPlantList().length)}
+function currentMissionPlant(){
+ const list=patrolPlantList();
+ const idx=Math.min(patrolPlantIdx,list.length-1);
+ const p=list[idx];
+ return p?{id:p.id,label:p.name,index:idx,raw:p.raw}:null;
+}
+
+function patrolStepState(i){
+ if(i<patrolIdx)return 'done';
+ if(i===patrolIdx)return 'current';
+ return 'locked';
+}
+function renderPatrolSteps(){
+ const host=$('patrol-steps');if(!host)return;
+ const total=patrolTotalPlants();
+ const isLastPlant=patrolPlantIdx>=total-1;
+ host.innerHTML=PATROL_STEPS.map((s,i)=>{
+  const state=patrolStepState(i);
+  const n=state==='done'?'\u2713':String(i+1);
+  const btnLabel=(s.id==='next'&&isLastPlant)?'Finish Patrol':s.btn;
+  const btn=state==='current'?'<button class="btn sm primary step-btn" data-step="'+s.id+'">'+esc(btnLabel)+'</button>':'';
+  return '<li class="step-row '+state+'"><span class="step-n">'+n+'</span>'+
+   '<div class="step-body"><div class="step-title">'+esc(s.title)+'</div><div class="step-sub">'+esc(s.sub)+'</div></div>'+btn+'</li>';
+ }).join('');
+ $('patrol-step-pill').textContent='Plant '+(Math.min(patrolPlantIdx+1,total))+' / '+total+' \u00b7 Step '+Math.min(patrolIdx+1,PATROL_STEPS.length)+' / '+PATROL_STEPS.length;
+ const cur=patrolIdx<PATROL_STEPS.length?PATROL_STEPS[patrolIdx]:null;
+ $('patrol-step-hint').innerHTML=cur
+  ?'Now: <b>'+esc(cur.title)+'</b> ('+esc(currentMissionPlant()?currentMissionPlant().label:'')+')'
+  :'Patrol finished! <button class="btn sm primary" id="patrol-restart-btn" style="margin-left:8px">Restart Patrol</button>';
+ const rb=$('patrol-restart-btn');
+ if(rb)rb.onclick=()=>{patrolIdx=0;patrolPlantIdx=0;publishDemoState({action:'Idle',activePlantId:null,detection:null,livePlants:{}});renderPatrolSteps()};
+ const cur2=currentMissionPlant();
+ $('lp-active-name').textContent=cur2?(cur2.label+' ('+(cur2.index+1)+'/'+total+')'):'no plant';
+}
+function lpRenderActives(){renderPatrolSteps()}
+
+/* ---- Brief Detection Flash inside the Live Robot Camera panel ----------- */
+function renderLiveDetFlash(){
+ const box=$('live-det-flash'),img=$('live-det-img'),cvd=$('live-det-cv'),badge=$('live-det-badge');
+ if(!box||!img||!cvd)return;
+ const det=demoState.detection;
+ if(!det||!det.photo_id){box.classList.remove('show');return}
+ const label=(det.cls||'plant')+(det.conf?(' \u00b7 '+Math.round(det.conf*100)+'%'):'');
+ if(badge)badge.textContent='Detected: '+label;
+ const url='/api/photo/'+encodeURIComponent(det.photo_id)+'?t='+(det.ts||demoState.updatedAt||Date.now());
+ img.onload=()=>{
+  const w=img.naturalWidth||640,h=img.naturalHeight||360;
+  cvd.width=w;cvd.height=h;
+  const ctx=cvd.getContext('2d');ctx.clearRect(0,0,w,h);
+  if(det.box){
+   const b=det.box,x=b.x*w,y=b.y*h,bw=b.w*w,bh=b.h*h;
+   ctx.lineWidth=Math.max(3,w/180);ctx.strokeStyle='#4ade80';ctx.strokeRect(x,y,bw,bh);
+   ctx.font='700 '+Math.max(16,w/34)+'px system-ui,sans-serif';
+   const pad=8,tw=ctx.measureText(label).width+pad*2,th=Math.max(26,w/26),ly=Math.max(0,y-th);
+   ctx.fillStyle='rgba(31,122,77,.94)';ctx.fillRect(x,ly,tw,th);
+   ctx.fillStyle='#fff';ctx.fillText(label,x+pad,ly+th*0.72);
+  }
+ };
+ if(img.dataset.pid!==String(det.photo_id)+'_'+(det.ts||'')){
+  img.dataset.pid=String(det.photo_id)+'_'+(det.ts||'');
+  img.src=url;
+ }
+ box.classList.add('show');
+ clearTimeout(liveDetTimer);
+ liveDetTimer=setTimeout(()=>{box.classList.remove('show')},4500);
+}
+
+function drawLiveOverlay(){renderLiveDetFlash()}
+
+function publishDetection(det){
+ const stamped=det?Object.assign({},det,{ts:Date.now()}):null;
+ publishDemoState({detection:stamped});
+ if(stamped&&!isOperatorMode()&&document.body.dataset.tab!=='patrol')setTab('patrol');
+ renderDemoOverlay();
+}
+
+function lpRenderDetection(){
+ const host=$('patrol-step-status');if(!host)return;
+ if(!lpDetection||!lpDetection.kept.length){host.textContent='';return}
+ const best=lpDetection.kept[0];
+ host.textContent='Detected: '+best.cls+' ('+Math.round(best.conf*100)+'%) — flashed on Live Camera';
+}
+
+function updateLivePlantState(plantId,patch){
+ const prev=(demoState.livePlants&&typeof demoState.livePlants==='object')?Object.assign({},demoState.livePlants):{};
+ prev[plantId]=Object.assign({status:'INSPECTING',cls:'—',soil:'—',water:'—',treatment:'—',harvest:'—'},prev[plantId]||{},patch);
+ publishDemoState({livePlants:prev,activePlantId:plantId});
+}
+
+function renderLiveMissionCards(){
+ const host=$('mission-plants');if(!host)return;
+ const lp=demoState.livePlants;
+ if(!lp||!Object.keys(lp).length)return;
+ const list=patrolPlantList();
+ host.innerHTML=list.map(p=>{
+  const d=lp[p.id];
+  const active=demoState.activePlantId===p.id;
+  if(!d){
+   return '<div class="mission-plant-card" style="opacity:.6"><div class="mission-plant-head"><b>'+esc(p.name)+'</b><span class="pill">pending</span></div></div>';
+  }
+  return '<div class="mission-plant-card" style="'+(active?'border-color:#1f7a4d;box-shadow:0 0 0 2px rgba(31,122,77,.18)':'')+'">'+
+   '<div class="mission-plant-head"><b>'+esc(p.name)+(d.cls&&d.cls!=='\u2014'?' \u00b7 '+esc(d.cls):'')+'</b><span class="pill green">'+esc(d.status)+'</span></div>'+
+   '<div class="mission-badges">'+
+   '<span class="mission-badge">Soil: '+esc(d.soil)+'</span>'+
+   '<span class="mission-badge">Water: '+esc(d.water)+'</span>'+
+   '<span class="mission-badge">Treatment: '+esc(d.treatment)+'</span>'+
+   '<span class="mission-badge">Harvest: '+esc(d.harvest)+'</span>'+
+   '</div></div>';
+ }).join('');
+}
+
+async function patrolStep(id){
+ const idx=PATROL_STEPS.findIndex(s=>s.id===id);
+ if(idx!==patrolIdx){toast('Follow the steps in order','bad');return}
+ const curPlant=currentMissionPlant();
+ const pid=curPlant?curPlant.id:'plant_1';
+ const pLabel=curPlant?curPlant.label:'Plant 1';
+ let advanced=false;
+
+ if(id==='start'){
+  patrolPlantIdx=0;
+  await api('/api/mission/autoplay',{method:'POST',json:{on:false}});
+  const r=await api('/api/mission/start',{method:'POST',json:{}});
+  if(r.ok&&r.data&&r.data.mission)patrolMission=r.data.mission;
+  const first=currentMissionPlant();
+  publishDemoState({action:'Starting autonomous patrol',activePlantId:first?first.id:pid,detection:null,livePlants:{}});
+  toast('Patrol started','ok');
+  advanced=true;
+ }else if(id==='navigate'){
+  const r=await api('/api/mission/step',{method:'POST',json:{}});
+  if(r.ok&&r.data&&r.data.mission)patrolMission=r.data.mission;
+  updateLivePlantState(pid,{status:'NAVIGATING'});
+  publishDemoState({action:'Navigating to '+pLabel,activePlantId:pid});
+  $('patrol-step-status').textContent='Navigating to '+pLabel+'...';
+  advanced=true;
+ }else if(id==='inspect'){
+  const cap=await api('/api/photo/capture',{method:'POST',json:{}});
+  if(!cap.ok){toast(cap.data.error||'Capture failed','bad');return}
+  const det=await api('/api/detect',{method:'POST',json:{photo_id:cap.data.photo_id}});
+  if(!det.ok){toast(det.data.error||'Detection failed','bad');return}
+  const kept=det.data.kept||[];
+  lpDetection={photo_id:cap.data.photo_id,kept};
+  lpRenderDetection();
+  if(!kept.length){$('patrol-step-status').textContent='No plant detected in this frame — try again.';toast('No plants detected','bad');return}
+  const best=kept[0];
+  updateLivePlantState(pid,{status:'INSPECTED',cls:best.cls+' ('+Math.round(best.conf*100)+'%)'});
+  publishDetection({photo_id:cap.data.photo_id,box:{x:best.x,y:best.y,w:best.w,h:best.h},cls:best.cls,conf:best.conf});
+  publishDemoState({action:'Inspecting '+pLabel+' \u2014 '+best.cls,activePlantId:pid});
+  advanced=true;
+ }else if(id==='soil'){
+  const r=await api('/api/mission/step',{method:'POST',json:{}});
+  if(r.ok&&r.data&&r.data.mission)patrolMission=r.data.mission;
+  const mPlant=curPlant&&curPlant.raw;
+  const soilVal=(mPlant&&mPlant.soil)?mPlant.soil:'Measured';
+  updateLivePlantState(pid,{status:'SOIL CHECKED',soil:soilVal});
+  publishDemoState({action:'Collecting soil moisture data',activePlantId:pid});
+  $('patrol-step-status').textContent='Soil moisture updated for '+pLabel+'.';
+  advanced=true;
+ }else if(id==='act'){
+  const r=await api('/api/mission/step',{method:'POST',json:{}});
+  if(r.ok&&r.data&&r.data.mission)patrolMission=r.data.mission;
+  const mPlant=curPlant&&curPlant.raw;
+  updateLivePlantState(pid,{
+   status:'CARED',
+   water:(mPlant&&mPlant.water)?mPlant.water:'Done',
+   treatment:(mPlant&&mPlant.treatment)?mPlant.treatment:'Checked',
+   harvest:(mPlant&&mPlant.tomato)?mPlant.tomato:'Checked'
+  });
+  publishDemoState({action:'Applying plant care',activePlantId:pid});
+  $('patrol-step-status').textContent='Care results updated for '+pLabel+'.';
+  advanced=true;
+ }else if(id==='next'){
+  lpDetection=null;
+  publishDetection(null);
+  $('patrol-step-status').textContent='';
+  updateLivePlantState(pid,{status:'DONE'});
+  const r=await api('/api/mission/step',{method:'POST',json:{}});
+  if(r.ok&&r.data&&r.data.mission)patrolMission=r.data.mission;
+  const total=patrolTotalPlants();
+  if(patrolPlantIdx+1<total){
+   patrolPlantIdx++;
+   patrolIdx=1; // Loop back to 'navigate' for the next plant!
+   const nxtPlant=currentMissionPlant();
+   publishDemoState({action:'Moving to '+(nxtPlant?nxtPlant.label:'next plant'),activePlantId:nxtPlant?nxtPlant.id:null});
+   renderPatrolSteps();
+   renderDemoOverlay();
+   return;
+  }else{
+   patrolIdx=PATROL_STEPS.length;
+   publishDemoState({action:'Patrol complete',activePlantId:null});
+   renderPatrolSteps();
+   renderDemoOverlay();
+   toast('All plants patrolled!','ok');
+   return;
+  }
+ }
+
+ if(advanced){
+  patrolIdx=Math.min(patrolIdx+1,PATROL_STEPS.length);
+  renderPatrolSteps();
+  renderDemoOverlay();
+ }
+}
+$('patrol-steps').onclick=ev=>{
+ const b=ev.target.closest('button[data-step]');if(!b)return;
+ patrolStep(b.getAttribute('data-step'));
+};
+$('lp-clear-action').onclick=()=>{publishDemoState({action:'Idle',detection:null});renderDemoOverlay();toast('Action banner reset','ok')};
+
+/* Publish only after the robot accepted the command. */
+async function lpPublishAction(action){
+ publishDemoState({action});
+ renderDemoOverlay();
+}
+/* Arm preset -> demo action. Keyed by data-preset index in ARM_PRESETS. */
+const PRESET_ACTIONS={1:'Collecting soil moisture data',2:'Collecting soil moisture data',
+ 5:'Harvesting',6:'Harvesting',7:'Harvesting',8:'Harvesting',9:'Harvesting',10:'Harvesting',11:'Harvesting'};
+const ARM_PRESETS=[
+ {name:'Preset',angles:[48,90,65,90,85]},{name:'Soil',angles:[48,98,150,0,85]},{name:'Soil insert',angles:[48,40,150,0,85]},
+ {name:'Pump',angles:[48,98,80,90,85]},{name:'Pump in',angles:[48,60,80,90,85]},{name:'Grip A',angles:[48,80,65,90,85]},
+ {name:'Grip B',angles:[48,59,65,90,85]},{name:'Grip C',angles:[48,59,65,90,148]},{name:'Grip D',angles:[48,90,65,90,148]},
+ {name:'Grip E',angles:[180,90,65,90,148]},{name:'Grip F',angles:[180,90,65,90,148]},{name:'Grip G',angles:[180,90,65,90,85]}
+];
+document.querySelectorAll('.arm-preset').forEach(button=>{
+ button.onclick=()=>{
+  const preset=ARM_PRESETS[Number(button.dataset.preset)];if(!preset)return;
+  preset.angles.forEach((angle,index)=>{const sl=$('arm-test-slider-'+index);if(sl){sl.value=String(angle);$('arm-test-value-'+index).textContent=angle+'\u00b0'}});
+  api('/api/arm/preset',{method:'POST',json:{confirm:true,angles:preset.angles}}).then(r=>{
+   toast(r.ok?preset.name+' sent':(r.data.error||'Refused'),r.ok?'ok':'bad');
+   if(r.ok){
+    const action=PRESET_ACTIONS[Number(button.dataset.preset)];
+    if(action)lpPublishAction(action);
+   }
+   refreshArm();
+  });
+ };
+});
+async function sendArmJoint(index,angle){
+ const r=await api('/api/arm/joint',{method:'POST',json:{confirm:true,index,angle}});
+ if(!r.ok)toast(r.data.error||'Arm joint refused','bad');await refreshArm();return r.ok;
+}
+async function sendArmPose(angles){
+ for(let i=0;i<5;i++){
+  const sl=$('arm-test-slider-'+i);if(sl){sl.value=String(angles[i]);$('arm-test-value-'+i).textContent=angles[i]+'\u00b0'}
+  if(!(await sendArmJoint(i,Number(angles[i]))))return false;
+ }
+ return true;
+}
+(function initArmTestSliders(){
+ const joints=[{name:'Base',min:0,max:180,start:48},{name:'Elbow',min:30,max:150,start:98},{name:'Wrist pitch',min:65,max:180,start:65},{name:'Wrist roll',min:0,max:180,start:90},{name:'Gripper',min:85,max:148,start:85}];
+ $('arm-test-sliders').innerHTML=joints.map((j,i)=>'<div><div class="row" style="justify-content:space-between"><b>'+j.name+'</b><b id="arm-test-value-'+i+'">'+j.start+'\u00b0</b></div><input id="arm-test-slider-'+i+'" type="range" min="'+j.min+'" max="'+j.max+'" step="1" value="'+j.start+'" style="width:100%"></div>').join('');
+ joints.forEach((j,i)=>{const sl=$('arm-test-slider-'+i);let t=null;sl.oninput=()=>{$('arm-test-value-'+i).textContent=sl.value+'\u00b0';clearTimeout(t);t=setTimeout(()=>sendArmJoint(i,Number(sl.value)),80)}});
+})();
+
+async function refreshTestScan(){
+ const r=await api('/api/testscan/status');if(!r.ok)return;const s=r.data;
+ $('ts-state').textContent=s.active?s.stage:(s.complete?'complete/aborted':'idle');
+ $('ts-state').className='pill '+(s.complete?(s.abort_reason?'amber':'green'):'');
+ $('ts-stage').textContent=s.abort_reason?'Abort: '+s.abort_reason:(s.completion_reason||('Stage: '+s.stage));
+ $('ts-front').textContent=s.front?('Front ToF: '+s.front.mm+' mm ('+(s.front.fresh?'fresh':'stale')+')'):'Front ToF: unknown';
+ if(s.latest_results){const kept=(s.latest_results.kept||[]).map(d=>d.cls+' '+(typeof d.conf==='number'?d.conf.toFixed(3):d.conf));$('ts-results').textContent='Model: '+(s.latest_results.detector||'unknown')+'; '+(kept.length?kept.join(', '):'none')}
+ else $('ts-results').textContent='Model results: none';
+ if(s.latest_image){$('ts-image').src=s.latest_image.url+'?t='+Date.now();$('ts-image').style.display='block'}
+ $('b-testscan').disabled=s.active;$('b-testscan-stop').disabled=!s.active;
+}
+$('b-testscan').onclick=async()=>{if(!confirm('Run Test Scan?'))return;const r=await api('/api/testscan/start',{method:'POST',json:{confirm:true}});toast(r.ok?'Test Scan started':(r.data.error||'Refused'),r.ok?'ok':'bad');refreshTestScan();poll()};
+$('b-testscan-stop').onclick=async()=>{const r=await api('/api/testscan/stop',{method:'POST',json:{}});toast(r.ok?'Test Scan stopped':(r.data.error||'Failed'),r.ok?'ok':'bad');refreshTestScan();poll()};
+
+let demoRecipeIndex=0,demoActive=false;
+function demoDefaultRecipe(){return{schema:'agriguard.demo.v1',id:'demo_'+Date.now(),name:'Example demo',steps:[{type:'arm_pose',angles:[43,91,68,90,86],timeout_s:15},{type:'wait',duration_s:1},{type:'vision_scan'}]}}
+function demoRead(){try{return JSON.parse($('demo-json').value)}catch(e){return null}}
+function demoWrite(r){$('demo-json').value=JSON.stringify(r,null,2)}
+async function refreshDemoList(){const r=await api('/api/demos');if(!r.ok)return;$('demo-list').innerHTML=(r.data.demos||[]).map(d=>'<option value="'+esc(d.id)+'">'+esc(d.name)+'</option>').join('')}
+async function refreshDemoPlayer(){
+ const r=await api('/api/demos/status');if(!r.ok)return;const s=r.data;demoActive=s.active;
+ $('demo-state').textContent=s.state.toLowerCase();
+ $('demo-progress').textContent='Current step: '+(s.current_step===null?'none':(s.current_step+1))+' \u00b7 '+s.progress+'%';
+ $('demo-result').textContent='Reason: '+(s.reason||'none');
+ if(s.latest_image&&s.latest_image.url){$('demo-image').src=s.latest_image.url+'?t='+Date.now();$('demo-image').style.display='block'}
+ if(s.latest_results){const kept=(s.latest_results.kept||[]).map(d=>d.cls+' '+(typeof d.conf==='number'?d.conf.toFixed(3):d.conf));$('demo-results').textContent='Latest model results: '+(kept.length?kept.join(', '):'none')}
+ $('demo-front').textContent=s.front?('Front ToF: '+s.front.mm+' mm'):'Front ToF: unknown';
+ ['demo-save','demo-validate','demo-simulate','demo-play','demo-add','demo-edit','demo-up','demo-down','demo-duplicate','demo-delete','demo-list','demo-name','demo-json','demo-step-type'].forEach(id=>{$(id).disabled=demoActive});
+ $('demo-abort').disabled=!demoActive;
+}
+function demoMessage(r,okText){toast(r.ok?okText:(r.data.error||'Refused'),r.ok?'ok':'bad')}
+$('demo-list').onchange=async()=>{const id=$('demo-list').value;if(!id)return;const r=await api('/api/demos');if(r.ok){const d=(r.data.demos||[]).find(x=>x.id===id);if(d){$('demo-name').value=d.name||'';demoWrite(d)}}};
+$('demo-add').onclick=()=>{const r=demoRead();if(!r)return toast('JSON invalid','bad');const type=$('demo-step-type').value;const step=type==='wait'?{type,duration_s:1}:type==='arm_pose'?{type,angles:[43,91,68,90,86],timeout_s:15}:type==='wheel_pulse'?{type,direction:'F',duration_ms:50}:type==='vision_scan'?{type}:type==='approach_front'?{type,threshold_mm:20}:{type,steps:[{type:'wait',duration_s:1}]};r.steps=r.steps||[];r.steps.push(step);demoWrite(r)};
+$('demo-edit').onclick=()=>{const r=demoRead();if(!r||!r.steps||!r.steps[demoRecipeIndex])return;const text=prompt('Edit step JSON',JSON.stringify(r.steps[demoRecipeIndex],null,2));if(text===null)return;try{r.steps[demoRecipeIndex]=JSON.parse(text);demoWrite(r)}catch(e){toast('Invalid JSON','bad')}};
+$('demo-up').onclick=()=>{const r=demoRead();if(r&&demoRecipeIndex>0){const a=r.steps.splice(demoRecipeIndex,1)[0];r.steps.splice(--demoRecipeIndex,0,a);demoWrite(r)}};
+$('demo-down').onclick=()=>{const r=demoRead();if(r&&demoRecipeIndex<r.steps.length-1){const a=r.steps.splice(demoRecipeIndex,1)[0];r.steps.splice(++demoRecipeIndex,0,a);demoWrite(r)}};
+$('demo-duplicate').onclick=()=>{const r=demoRead();if(r&&r.steps&&r.steps[demoRecipeIndex]){r.steps.splice(demoRecipeIndex+1,0,JSON.parse(JSON.stringify(r.steps[demoRecipeIndex])));demoWrite(r)}};
+$('demo-delete').onclick=()=>{const r=demoRead();if(r&&r.steps&&r.steps.length>1){r.steps.splice(demoRecipeIndex,1);demoRecipeIndex=Math.max(0,demoRecipeIndex-1);demoWrite(r)}};
+$('demo-save').onclick=async()=>{const r=demoRead();if(!r)return toast('Invalid JSON','bad');r.name=$('demo-name').value.trim();r.schema='agriguard.demo.v1';r.id=r.id||'demo_'+Date.now();const res=await api('/api/demos/save',{method:'POST',json:{recipe:r}});demoMessage(res,'Demo saved');if(res.ok){demoWrite(r);refreshDemoList()}};
+$('demo-validate').onclick=async()=>{const r=demoRead();if(!r)return toast('Invalid JSON','bad');demoMessage(await api('/api/demos/validate',{method:'POST',json:{recipe:r}}),'Valid')};
+$('demo-simulate').onclick=async()=>{const r=demoRead();if(!r)return toast('Invalid JSON','bad');const res=await api('/api/demos/simulate',{method:'POST',json:{recipe:r}});if(res.ok){$('demo-state').textContent='simulation';$('demo-progress').textContent='Predicted steps: '+res.data.predicted_steps.length}else demoMessage(res,'')};
+$('demo-play').onclick=async()=>{const r=demoRead();if(!r)return toast('Invalid JSON','bad');if(r.id&&r.id.startsWith('demo_'))await api('/api/demos/save',{method:'POST',json:{recipe:r}});demoMessage(await api('/api/demos/play',{method:'POST',json:{id:r.id}}),'Demo started');refreshDemoPlayer()};
+$('demo-abort').onclick=async()=>{demoMessage(await api('/api/demos/abort',{method:'POST',json:{}}),'Abort requested');refreshDemoPlayer()};
+
+async function refreshMission(){
+ const r=await api('/api/mission/status');if(!r.ok)return;const s=r.data;
+ // Product copy: never surface internal engine wording on the demo monitor.
+ const cleanText=t=>String(t||'')
+  .replace(/presentation state machine[^.]*\.?/gi,'')
+  .replace(/presentation[_ ]only/gi,'automatic')
+  .replace(/presentation/gi,'patrol')
+  .replace(/no hardware commands?/gi,'')
+  .replace(/\s{2,}/g,' ').trim();
+ const stateLabel=s.state==='PRESENTATION'?'READY':(s.state==='IDLE'?'READY':s.state);
+ $('mission-state').textContent=stateLabel;
+ $('mission-state').className='pill '+(s.state==='RUNNING'||s.state==='COMPLETED'?'green':'amber');
+ const stage=cleanText(s.stage);
+ $('mission-stage').textContent=stage||'IDLE';
+ $('mission-id').textContent=s.mission_id||'not started';
+ const reason=cleanText(s.reason);
+ $('mission-reason').textContent=reason||'Ready to patrol your garden.';
+ $('b-mission-start').disabled=s.active;
+ $('b-mission-pause').disabled=!s.active||s.state==='PAUSED';
+ $('b-mission-continue').disabled=s.state!=='PAUSED';
+ $('b-mission-abort').disabled=!s.active;
+ $('mission-plants').innerHTML=(s.plants||[]).length?s.plants.map(p=>{
+  return '<div class="mission-plant-card"><div class="mission-plant-head"><b>Plant '+esc(p.plant)+' \u00b7 '+esc(cleanText(p.class))+'</b><span class="pill green">'+esc(p.status)+'</span></div><div class="mission-badges"><span class="mission-badge">Soil: '+esc(p.soil)+'</span><span class="mission-badge">Water: '+esc(p.water)+'</span><span class="mission-badge">Treatment: '+esc(p.treatment)+'</span><span class="mission-badge">Harvest: '+esc(p.tomato)+'</span></div></div>';
+ }).join(''):'<div class="none">Start patrol to view live plant diagnostics.</div>';
+ $('mission-events').innerHTML=(s.events||[]).slice().reverse().map(e=>'<div><span>'+esc(new Date(e.time*1000).toLocaleTimeString())+'</span>'+esc(e.kind)+' \u00b7 '+esc(e.detail)+'</div>').join('');
+}
+$('b-mission-start').onclick=async()=>{
+ await api('/api/mission/autoplay',{method:'POST',json:{on:false}});
+ const r=await api('/api/mission/start',{method:'POST',json:{}});
+ toast(r.ok?'Patrol started — use the steps in the Operator Console':'Refused: '+(r.data.error||'unknown'),r.ok?'ok':'bad');
+ refreshMission();
+};
+$('b-mission-pause').onclick=async()=>{const r=await api('/api/mission/pause',{method:'POST',json:{}});toast(r.ok?'Patrol paused':'Pause refused',r.ok?'ok':'bad');refreshMission()};
+$('b-mission-continue').onclick=async()=>{const r=await api('/api/mission/continue',{method:'POST',json:{}});toast(r.ok?'Patrol resumed':'Resume refused',r.ok?'ok':'bad');refreshMission()};
+$('b-mission-abort').onclick=async()=>{const r=await api('/api/mission/abort',{method:'POST',json:{reason:'User abort'}});toast(r.ok?'Patrol aborted':'Abort refused','bad');refreshMission()};
+
+let sensorRefreshPending=false;
+async function refreshSensorDiagnostics(){
+ if(sensorRefreshPending)return;sensorRefreshPending=true;
+ const el=$('sensor-list');
+ try{
+  const r=await api('/api/sensors/status');
+  if(!r.ok){el.textContent=r.data.error||'Sensor status unavailable';return}
+  const data=r.data||{},sensors=Array.isArray(data.sensors)?data.sensors:[];
+  el.innerHTML='<div class="sensor-grid">'+sensors.map(s=>{
+   const reading=(s.temperature_c!=null?esc(s.temperature_c)+' \u00b0C':null)||(s.humidity_percent!=null?esc(s.humidity_percent)+' %RH':null)||(s.value!=null?esc(s.value)+(s.units?' '+esc(s.units):''):null)||'Unavailable';
+   return '<article class="sensor-card"><div class="sensor-card-head"><b>'+esc(s.label||'Sensor')+'</b><span class="pill">'+esc(s.state||'unknown')+'</span></div><div class="sensor-reading">'+reading+'</div><div class="sensor-meta"><div>Pin: '+esc(s.pin||'unknown')+'</div><div>Status: '+esc(s.reason||'—')+'</div></div></article>';
+  }).join('')+'</div>';
+ }catch(e){el.textContent='Sensor status unavailable'}
+ finally{sensorRefreshPending=false}
+}
+
+demoWrite(demoDefaultRecipe());
+/* Live demo overlay: render on load, then on every message from the other window. */
+subscribeDemoState(()=>{renderDemoOverlay();lpRenderActives()});
+renderDemoOverlay();lpRenderActives();
+refreshDemoList();refreshDemoPlayer();setInterval(refreshDemoPlayer,1000);
+list();poll();pollRemote();setInterval(poll,1000);setInterval(pollRemote,500);
+refreshPreflight();setInterval(refreshPreflight,2000);
+refreshArm();setInterval(refreshArm,2000);
+refreshTestScan();setInterval(refreshTestScan,1000);
+refreshMission();setInterval(refreshMission,1000);
+/* The demo monitor should show the camera without anyone clicking. */
+$('b-preview-start').click();
+refreshSensorDiagnostics();setInterval(refreshSensorDiagnostics,3000);
+</script>
+<script src="/static/pick_panel.js"></script>
+<script src="/static/arm_calibration.js"></script>
+</body>
+</html>
